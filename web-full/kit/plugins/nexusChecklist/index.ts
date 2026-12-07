@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import definePlugin from "@utils/types";
+import { ApplicationCommandInputType, ApplicationCommandOptionType, findOption, sendBotMessage } from "@api/Commands";
+export function analyze(text:string):string { if(text.length>100000)return "Input too large."; const lines=text.split(/\r?\n/); const items=lines.filter(l=>/^\s*[-*+]\s+\[[ xX]\]/.test(l));const done=items.filter(l=>/^\s*[-*+]\s+\[[xX]\]/.test(l)).length;return `${done}/${items.length} complete · ${items.length?Math.round(done/items.length*100):0}% · ${items.length-done} remaining.`; }
+export default definePlugin({name:"NexusChecklist",description:"Summarize Markdown checklist progress.",authors:[{name:"NexusCord contributors",id:0n}],enabledByDefault:false,requiresRestart:false,commands:[{name:"nexus-checklist",description:"Summarize Markdown checklist progress.",inputType:ApplicationCommandInputType.BUILT_IN,options:[{name:"text",description:"Input to analyze locally",type:ApplicationCommandOptionType.STRING,required:true}],execute(args,ctx){sendBotMessage(ctx.channel.id,{content:analyze(String(findOption(args,"text","")))});}}]});

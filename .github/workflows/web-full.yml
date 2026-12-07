@@ -1,0 +1,105 @@
+name: NexusCord Web Full signed publisher
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish signed updates (requires NEXUS_UPDATE_KEY). Uncheck for a test build only.'
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency:
+  group: nexuscord-publication
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.repository == 'zMezo/NexusCord-Mobile'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - name: Set up package manager
+        run: npm install -g pnpm@11.9.0
+      - name: Test and build
+        run: |
+          cd web-full
+          GO111MODULE=off go test -v
+          node Build-Web.mjs
+      - name: Package browser build and corresponding source
+        run: |
+          mkdir -p web-full-release
+          python - <<'PY'
+          import json, pathlib, zipfile, re, os
+          root=pathlib.Path('web-full/NexusCord-Web')
+          version=json.loads((root/'manifest.json').read_text())['version']
+          assert re.fullmatch(r'\d{1,5}\.\d{1,5}\.\d{1,5}',version)
+          with zipfile.ZipFile(f'web-full-release/nexuscord-web-full-{version}.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for f in sorted(root.rglob('*')):
+                  if f.is_file():
+                      assert not f.is_symlink(), f
+                      z.write(f,f.relative_to(root).as_posix())
+          with open(os.environ['GITHUB_ENV'],'a') as f: f.write(f'WEB_VERSION={version}\n')
+          PY
+          git -C web-full/upstream-web rev-parse HEAD > web-full-release/upstream-revision.txt
+          tar --exclude=.git --exclude=node_modules --exclude=dist -czf web-full-release/nexuscord-web-full-source.tar.gz -C web-full upstream-web kit Build-Web.mjs Build-Web.cmd version.json LICENSE icons updater.go updater_test.go sign.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexusCord-Web-Full-${{ env.WEB_VERSION }}
+          path: web-full-release/nexuscord-web-full-${{ env.WEB_VERSION }}.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexusCord-Web-Full-source
+          path: |
+            web-full-release/nexuscord-web-full-source.tar.gz
+            web-full-release/upstream-revision.txt
+          if-no-files-found: error
+      - name: Sign update and build pinned updater
+        if: inputs.publish
+        env:
+          NEXUS_UPDATE_KEY: ${{ secrets.NEXUS_UPDATE_KEY }}
+        run: |
+          node web-full/sign.mjs
+          key=$(cat web-full-release/public-key.txt)
+          cd web-full
+          GO111MODULE=off GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -X main.trustedKey=$key" -o ../web-full-release/NexusCord-Web-Full-Updater.exe updater.go
+      - uses: actions/upload-artifact@v4
+        if: inputs.publish
+        with:
+          name: NexusCord-Web-Full-Updater-${{ env.WEB_VERSION }}
+          path: web-full-release/NexusCord-Web-Full-Updater.exe
+          if-no-files-found: error
+      - name: Publish signed package
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Never overwrite an already published version or rotate the key implicitly.
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" || { echo 'Main changed during build; rerun from latest main.'; exit 1; }
+          if git show HEAD:web-full-release/web-update.json > /tmp/nexus-previous.json 2>/dev/null; then
+            node --input-type=module - <<'JS'
+          import fs from 'node:fs';
+          import {createPublicKey,verify} from 'node:crypto';
+          const old=JSON.parse(fs.readFileSync('/tmp/nexus-previous.json','utf8'));
+          const bytes=Buffer.from(old.payload,'base64');
+          const pub=createPublicKey({key:Buffer.from(fs.readFileSync('web-full-release/public-key.txt','utf8'),'base64'),format:'der',type:'spki'});
+          if(!verify('sha256',bytes,pub,Buffer.from(old.signature,'base64')))throw Error('Signing key changed; do not rotate without redistributing trusted updater.');
+          const version=JSON.parse(bytes).version.split('.').map(Number), next=process.env.WEB_VERSION.split('.').map(Number);
+          const first=next.findIndex((n,i)=>n!==version[i]);
+          if(first<0||next[first]<version[first])throw Error('Increase web-full/version.json before publishing.');
+          JS
+          fi
+          tag="web-full-v$WEB_VERSION"
+          gh release create "$tag" web-full-release/NexusCord-Web-Full-Updater.exe "web-full-release/nexuscord-web-full-$WEB_VERSION.zip" web-full-release/nexuscord-web-full-source.tar.gz web-full-release/upstream-revision.txt --title "NexusCord Web Full v$WEB_VERSION" --notes 'Full browser build with the NexusCord settings and browser-compatible plugins. Use the signed updater and load the installed folder once. Corresponding modified source included.'
+          git config user.name 'NexusCord Publisher'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add -- web-full-release/web-update.json "web-full-release/nexuscord-web-full-$WEB_VERSION.zip"
+          git commit -m "Publish Web Full $WEB_VERSION"
+          git push origin main
