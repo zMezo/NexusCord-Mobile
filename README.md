@@ -1,30 +1,23 @@
-# NexusCord Mobile v8.7.2 — Android branding update
-Experimental Android source-build kit, based on the Endcord Mobile next branch. Original licenses and upstream credits are retained. Not a compiled APK. Desktop plugins and profile integration are not fully ported. The current Android Team plugin provides owner recognition in its own settings.
+# NexusCord 8.8.0 — publisher setup
 
-## Update your existing private development repository
-Extract this ZIP directly into the existing local NexusCord-Mobile-Android-build folder, replacing existing files. The ZIP contains the project files at its root, including .github. Do not delete .git. Do not upload your private release key. From CMD inside the existing folder, run these commands separately:
+Use the existing public `zMezo/NexusCord-Mobile` repository. This kit adds a Windows publisher and updates the Android publisher. It does not include a live-tested APK or a publisher-keyed precompiled EXE; GitHub builds those. Upstream source and attribution remain intact. Windows remains Discord Stable only, with existing settings and plugin pack. Mobile is still an experimental separate mod; desktop plugin parity is not claimed.
 
-```
-git add .github overlay apply.mjs branding.test.mjs verify-release.mjs Generate-Release-Key.mjs README.md
-git commit -m "NexusCord Mobile branding update"
-git push origin main
-```
+## One-time setup
+1. Extract this ZIP into a new folder, then copy ONLY the included files into the existing `NexusCord-Mobile-Android-build` Git working directory. Keep its `.git` and existing `release` directory. No `.git` or private keys are in the ZIP.
+2. In CMD in the existing folder run `node Generate-Update-Key.mjs`. It saves the new private key outside the repo. The earlier release key was disclosed; do not use it for this trust channel. Back up the new key securely; do not regenerate for each build.
+3. Run `powershell -NoProfile -Command "Get-Content -Raw '%USERPROFILE%\NexusCord-update-v88-private.pem' | Set-Clipboard"`. Add its full contents to a NEW repository Actions secret `NEXUS_UPDATE_KEY` at https://github.com/zMezo/NexusCord-Mobile/settings/secrets/actions. Never commit the PEM. Keep the old secret only if needed for historical builds, not for new trusted updates.
+4. Run these separately from CMD:
+   `git add .github .gitattributes desktop overlay apply.mjs branding.test.mjs verify-release.mjs Generate-Release-Key.mjs Generate-Update-Key.mjs prepare-pc.mjs sign-pc.mjs README.md`
+   `git commit -m "NexusCord 8.8.0 signed updater"`
+   `git push origin main`
+5. In Actions, run **NexusCord Windows signed publisher**, then **NexusCord Android signed publisher** (leave bundle_only unchecked, repository default). Explicitly running these workflows publishes to main after verification. They need Actions write permission and a non-protected branch that permits the token push. Do not launch both at once; the shared concurrency group serializes publication. GitHub raw URL caching may delay delivery; signature/hash mismatch fails closed.
+6. After both succeed, the PC installer is at https://github.com/zMezo/NexusCord-Mobile/raw/main/release/NexusCord-PC.exe and Android at https://github.com/zMezo/NexusCord-Mobile/raw/main/release/NexusCord-Mobile.apk. GitHub Releases also contains corresponding source for distribution. If publication fails, do not share incomplete files.
 
-If you changed your GitHub username and the old remote no longer works, use `git remote set-url origin https://github.com/YOUR_NEW_USERNAME/NexusCord-Mobile.git` before pushing. Replace YOUR_NEW_USERNAME with the real username. The existing GitHub Actions NEXUS_RELEASE_KEY secret is reused. A key disclosed outside its intended secret store should be rotated before distribution; the build still uses signed release verification. Never commit the PEM file.
+## PC users
+Install the publisher-built EXE once (option 1; close Discord completely). This embeds the publisher public key and compiled runtime. Node.js 22+ still required. No Git/pnpm download is needed on the recipient PC for a successfully embedded build. Performance Center > Updates checks the signed manifest when opened, offers manual Check, and downloads a newer verified EXE. A native confirmation is required; it opens the installer and closes Discord. Select option 1 and confirm installation, then reopen Discord. No manual file replacement. The unsigned preview EXE is not enrolled and cannot check updates. Upstream auto-updater remains disabled. Previous settings retained by the existing installer; no silent update installation.
 
-## Build
-Create a separate public repository (e.g. NexusCord-Mobile-Releases) with a README and default branch main. Your development repository can remain private. Open Actions > NexusCord Android experimental build > Run workflow. In the release_repository field enter the owner/repo of the PUBLIC release repository, not the private development repository. Run the workflow from main. It checks the branded package IDs and APK labels with aapt and validates signatures and hashes before uploading artifacts. A successful build verifies the produced APK labels and IDs, not runtime behavior.
+## Android users
+Install the v8.8.0 APK once to establish the new release trust key. The previous debug-signed APK or patched client may require reinstall; back up settings first. The inherited loader checks signed JS updates on app launch. For future JS-only releases, use **bundle_only** after the first full v8.8.0 publication: it pins the previously published upstream native revision, checks the previous manifest and trusted public key, keeps the existing APK files and signs the new JS. Native changes still require a compatible APK signature and Android confirmation. Persistent native APK signing was not added: the full workflow still uses debug signing. Android behavior must be tested on a device before public distribution. No phone or emulator needed to run the CI builds, but a successful build does not prove installation or runtime behavior. Client mods may violate Discord's terms.
 
-## Expected artifacts
-- NexusCord-Mobile.apk: installer, application ID com.nexuscord.installer; label NexusCord Installer.
-- NexusCord-Loader.apk: loader, application ID com.nexuscord.loader; label NexusCord Xposed.
-- nexuscord.min.js: client bundle.
-- nexuscord-release.json and nexuscord-release.sig: signed manifest and signature.
-- upstream-revision.txt: recorded revision.
-
-The installed modified Discord app is configured as com.nexuscord.mobile; official Discord com.discord is unchanged. Java/Kotlin namespaces, internal framework keys, Gradle flags and actual upstream attribution may retain original names to preserve compatibility. The mobile settings headings and translated display strings are patched; some nontranslated or inherited visuals may remain. Classic is a separate upstream edition, not a NexusCord release. Do not use it to install NexusCord.
-
-## Publish and test
-Download both Actions artifacts. Keep the corresponding source and make it available to recipients as required by the inherited licenses. Publish the extracted six release files together under release/ on main in the public release repository chosen at build time. Do not rename them or edit the signed manifest. Do not upload signing secrets. The large installer APK exceeds GitHub's browser upload limit; use Git/GitHub Desktop to commit the files (GitHub's regular per-file limit still applies). The build does not automatically publish to the public repository. Until files are published at the configured URLs, the installer cannot fetch its loader/bundle.
-
-After publication, install NexusCord-Mobile.apk on an Android test device. This is a debug-signed installer: later builds may need a reinstall unless persistent Android APK signing is configured. Its distinct package IDs mean it is not an in-place update of the previous Endcord-branded build. Do not uninstall official Discord to test. Client mods may violate Discord terms. The upstream update and loader paths require runtime testing; no full Android build or live device test was run locally for this revision.
+## Maintainer notes
+For each new PC release update the version markers in the desktop source, tests, publisher scripts/workflow and embedded-build directory. The current publisher is fixed to v8.8.0 and does not publish automatically on every commit. The update client refuses to install versions that are not newer, invalid signatures, incorrect platform/path, oversized files and invalid hashes. The fresh release key is pinned at compile time. Do not rotate a trusted key without a deliberate migration. Keep corresponding complete source accessible for every distributed build. Never give signing secrets to contributors or third-party workflows. Review upstream changes before signing. Mobile loader/installer and desktop integration not exercised locally.

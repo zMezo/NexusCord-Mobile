@@ -1,0 +1,2 @@
+# Preserve exact bytes in signed files, even on Windows.
+release/** -text

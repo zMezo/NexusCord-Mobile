@@ -2,7 +2,7 @@
 import { tx } from "@core/i18n";
 import { definePlugin } from "../api";
 import { currentUserId, getStore } from "../common";
-import { View } from "react-native";
+import { View, Text } from "react-native";
 import { NexusOwnerCard, NexusTeam } from "./NexusOwnerCard";
 import { NEXUS_OWNER_IDS } from "./NexusOwnerIdentity";
 function TeamPage() {
@@ -19,7 +19,7 @@ function TeamPage() {
     } catch {}
     let me: string | undefined;
     try { me = currentUserId(); } catch {}
-    return <View><NexusOwnerCard userId={me}/><NexusTeam users={users}/></View>;
+    return <View><NexusOwnerCard userId={me}/><NexusTeam users={users}/><Text style={{color:"#aaaaaa",padding:12}}>NexusCord 8.8.0 · Signed mobile updates are checked on app restart. Routine bundle releases do not require replacing the APK.</Text></View>;
 }
 export default definePlugin({
     id: "nexuscord.team",

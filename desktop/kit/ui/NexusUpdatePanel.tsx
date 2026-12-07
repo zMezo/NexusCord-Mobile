@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { React } from "@webpack/common";
+type Info={current:string;latest:string;available:boolean;notes:string};
+type Bridge={check:()=>Promise<Info>;install:()=>Promise<string>};
+function bridge():Bridge|undefined {return (globalThis as typeof globalThis & {NexusUpdates?:Bridge}).NexusUpdates;}
+export function NexusUpdatePanel(){
+ const [info,setInfo]=React.useState<Info|null>(null),[status,setStatus]=React.useState("Check for a signed NexusCord release."),[busy,setBusy]=React.useState(false);
+ async function check(){setBusy(true);try{const api=bridge();if(!api)throw Error("Update interface unavailable");const v=await api.check();setInfo(v);setStatus(v.available?"A verified update is available.":"You are up to date.");}catch(e){setInfo(null);setStatus(e instanceof Error?e.message:String(e));}finally{setBusy(false);}}
+ async function install(){setBusy(true);try{const api=bridge();if(!api)throw Error("Update interface unavailable");setStatus(await api.install());}catch(e){setStatus(e instanceof Error?e.message:String(e));}finally{setBusy(false);}}
+ React.useEffect(()=>{void check();},[]);
+ return <section><h2>NexusCord Updates</h2><p>Installed version: 8.8.0</p>{info&&<><p>Latest verified version: {info.latest}</p><p>{info.notes}</p></>}<div className="nexus-chip-row"><button disabled={busy} onClick={check}>Check for updates</button><button disabled={busy||!info?.available} onClick={install}>Download &amp; install update</button></div><p role="status">{status}</p><small>Updates are verified with the publisher's pinned signing key. Discord closes before installation.</small></section>;
+}

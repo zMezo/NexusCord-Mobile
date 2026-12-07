@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Offline tests with mocked Endcord API. Not an actual Discord integration test.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const ts = require(process.env.TYPESCRIPT_PATH || '../upstream/Endcord/node_modules/typescript');
+const dir = path.join(__dirname,'../plugins');
+const outputs = [];
+const elements = [];
+const mockDoc = { hidden:false, createElement(tag) { return {tag,dataset:{},style:{},setAttribute(){},remove(){this.removed=true;}}; }, head:{append(el){elements.push(el);}},body:{append(el){elements.push(el);}} };
+const mock = { ApplicationCommandInputType:{BUILT_IN:1},ApplicationCommandOptionType:{STRING:3,INTEGER:4},findOption:(args,n,f)=>args[n]??f,sendBotMessage:(id,msg)=>outputs.push(msg.content) };
+const plugins = {};
+const ids = new Set();
+for(const folder of fs.readdirSync(dir)){
+ const source=fs.readFileSync(path.join(dir,folder,'index.ts'),'utf8');
+ const result=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true,isolatedModules:true},reportDiagnostics:true});
+ assert.equal(result.diagnostics.filter(x=>x.category===ts.DiagnosticCategory.Error).length,0,folder);
+ const module={exports:{}};
+ vm.runInNewContext(result.outputText,{module,exports:module.exports,require:n=>{if(n==='@utils/types')return {__esModule:true,default:p=>p,OptionType:{STRING:0,COMPONENT:1}};if(n==='@webpack/common')return {React:{},UserStore:{getCurrentUser:()=>({id:'123456789012345678'})}};if(n==='@api/Badges')return {BadgePosition:{END:1},addProfileBadge(){},removeProfileBadge(){}};if(n==='@api/Settings')return {definePluginSettings:s=>({store:Object.fromEntries(Object.entries(s).map(([k,v])=>[k,v.default]))})};if(n==='@api/Commands')return mock;throw Error(n);},document:mockDoc,window:{setInterval,clearInterval,setTimeout,clearTimeout},requestAnimationFrame:cb=>setTimeout(()=>cb(performance.now()),16),cancelAnimationFrame:clearTimeout,performance,TextEncoder,URL,Date,location:{pathname:'/channels/123/456'}},{filename:folder});
+ const plugin=module.exports.default;
+ assert.equal(plugin.enabledByDefault,false);
+ assert(!ids.has(plugin.name));ids.add(plugin.name);
+ plugins[plugin.name]={plugin,exports:module.exports};
+}
+assert.equal(ids.size,25);
+const command=(name,args={})=>{const c=Object.values(plugins).flatMap(x=>x.plugin.commands||[]).find(c=>c.name===name); assert(c,name);return c.execute(args,{channel:{id:'test'}});};
+const last=()=>outputs.at(-1);
+(async()=>{
+ const clean=plugins.NexusLinkScrub.exports.cleanLink;
+ assert.equal(clean('https://example.com/?utm_source=x&a=1#top').url,'https://example.com/?a=1#top');
+ assert.equal(clean('https://example.com/?a=%20').url,'https://example.com/?a=%20');
+ assert.throws(()=>clean('javascript:alert(1)'));assert.throws(()=>clean('https://a:b@example.com/'));
+ command('nexus-link',{url:'https://example.com/?gclid=x'}); assert.match(last(),/gclid/);
+ const delta=plugins.NexusTextDelta.exports.delta;
+ assert.equal(delta('abc','abc').equal,true);assert.equal(delta('a😀c','a😎c').oldSpan,1);assert.equal(delta('ab','abc').newSpan,1);assert.equal(delta('','').prefix,0);
+ command('nexus-diff',{before:'abc',after:'axc'});assert.match(last(),/old changed span: 1/);
+ command('nexus-draft',{text:'hi 😀'});assert.match(last(),/2 words.*5 UTF-16 units.*7 UTF-8 bytes/);
+ command('nexus-shelf',{action:'save',label:'Test'});assert.match(last(),/Saved Test/);command('nexus-shelf',{action:'list'});assert.match(last(),/channels\/123\/456/);plugins.NexusSessionShelf.plugin.stop();command('nexus-shelf',{action:'list'});assert.match(last(),/empty/);
+ const render=plugins.NexusRenderGovernor.plugin;render.start();assert.match(elements.at(-1).textContent,/backdrop-filter/);const sheet=elements.at(-1);command('nexus-render',{profile:'low-motion'});assert(sheet.removed);assert.match(elements.at(-1).textContent,/scroll-behavior/);render.stop();assert(elements.at(-1).removed);
+ const read=plugins.NexusReadingLane.plugin;read.start();assert.match(elements.at(-1).textContent,/85ch/);read.stop();assert(elements.at(-1).removed);
+ command('nexus-focus',{minutes:25});assert.match(elements.at(-1).textContent,/25:00/);command('nexus-focus',{minutes:0});assert(elements.at(-1).removed);
+ mockDoc.hidden=true;await command('nexus-frames');assert.match(last(),/visible/);mockDoc.hidden=false;await command('nexus-frames');assert.match(last(),/fps equivalent/);
+ command('nexus-time-grid',{zones:'Africa/Cairo,Invalid/Zone'});assert.match(last(),/invalid time zone/);
+ command('nexus-text-hygiene',{text:'a\u200Bb'});assert.match(last(),/1 invisible/);
+ command('nexus-color-check',{colors:'#000000 #ffffff'});assert.match(last(),/21.00:1/);
+ command('nexus-list-lens',{text:'a\na\nb'});assert.match(last(),/2 unique/);
+ command('nexus-markdown-map',{text:'# Heading\n```\n# Not a heading\n```'});assert.match(last(),/1 headings/);
+ command('nexus-whitespace',{text:'a  \n\tb\n'});assert.match(last(),/1 with trailing/);
+ command('nexus-text-shape',{text:'a😀\nabc'});assert.match(last(),/longest: 3/);
+ command('nexus-json-check',{text:'{"a":1}'});assert.match(last(),/Valid JSON.*1 keys/);command('nexus-json-check',{text:'{'});assert.match(last(),/Invalid JSON/);
+ command('nexus-timestamp',{date:'2026-12-07T14:30+02:00'});assert.match(last(),/Discord timestamp syntax/);command('nexus-timestamp',{date:'invalid'});assert.match(last(),/ISO date/);
+ command('nexus-word-frequency',{text:'a a b'});assert.match(last(),/3 words · 2 distinct/);
+ command('nexus-snowflake-clock',{id:'175928847299117063'});assert.match(last(),/2016-/);command('nexus-snowflake-clock',{id:'-1'});assert.match(last(),/valid/);
+ command('nexus-text-budget',{text:'abc'});assert.match(last(),/1997 remaining/);
+ command('nexus-checklist',{text:'- [x] a\n- [ ] b'});assert.match(last(),/1\/2 complete/);
+ command('nexus-number-stats',{text:'1,2,3'});assert.match(last(),/median 2/);command('nexus-number-stats',{text:'1e999'});assert.match(last(),/finite/);
+ command('nexus-duration',{text:'1h 30m 15s'});assert.match(last(),/5415 total seconds/);
+ command('nexus-line-filter',{text:'cat\ncat\ndog\nCat'});assert.match(last(),/2\/3 matching/);
+ console.log('PASS: 25 plugin transpilation checks, unique names, mocked command/DOM lifecycle and sample tests.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

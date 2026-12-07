@@ -1,18 +1,28 @@
-name: NexusCord Android experimental build
+name: NexusCord Android signed publisher
 on:
   workflow_dispatch:
     inputs:
       release_repository:
-        description: 'Public release repository (owner/repo, e.g. zMezo/NexusCord-Mobile-Releases)'
+        description: 'Public release repository (keep the default)'
+        default: 'zMezo/NexusCord-Mobile'
         required: true
         type: string
+      bundle_only:
+        description: 'Routine JavaScript update (requires v8.8.0 full build published first)'
+        type: boolean
+        default: false
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: nexuscord-publication
+  cancel-in-progress: false
 jobs:
   build:
+    if: github.ref == 'refs/heads/main' && github.repository == 'zMezo/NexusCord-Mobile'
     runs-on: ubuntu-latest
     env:
       RELEASE_REPO: ${{ inputs.release_repository }}
+      BUNDLE_ONLY: ${{ inputs.bundle_only }}
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -23,15 +33,31 @@ jobs:
         run: node --test branding.test.mjs
       - name: Prepare source and public verification key
         env:
-          NEXUS_RELEASE_KEY: ${{ secrets.NEXUS_RELEASE_KEY }}
+          NEXUS_RELEASE_KEY: ${{ secrets.NEXUS_UPDATE_KEY }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_REPO" =~ ^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+$ ]] || { echo 'Invalid release repository; enter owner/repo'; exit 1; }
-          test -n "$NEXUS_RELEASE_KEY" || { echo 'Missing NEXUS_RELEASE_KEY secret'; exit 1; }
-          git clone --depth 1 --branch next https://github.com/Endcord/endcord-mobile.git mobile
+          test -n "$NEXUS_RELEASE_KEY" || { echo 'Missing new NEXUS_UPDATE_KEY secret'; exit 1; }
+          test "$RELEASE_REPO" = "zMezo/NexusCord-Mobile" || { echo 'Use the existing public repository'; exit 1; }
+          if [[ "$BUNDLE_ONLY" == "true" ]]; then
+            test -f release/mobile-update-key.txt || { echo 'Publish the full v8.8.0 build first'; exit 1; }
+            REV=$(cat release/upstream-revision.txt)
+            [[ "$REV" =~ ^[a-f0-9]{40}$ ]] || exit 1
+            git init mobile
+            git -C mobile remote add origin https://github.com/Endcord/endcord-mobile.git
+            git -C mobile fetch --depth 1 origin "$REV"
+            git -C mobile checkout --detach FETCH_HEAD
+          else
+            git clone --depth 1 --branch next https://github.com/Endcord/endcord-mobile.git mobile
+          fi
           node apply.mjs mobile "$RELEASE_REPO"
           node --input-type=module -e 'import {createPrivateKey,createPublicKey} from "node:crypto";import {writeFileSync} from "node:fs";const k=createPrivateKey(process.env.NEXUS_RELEASE_KEY);if(k.asymmetricKeyType!=="ec"||k.asymmetricKeyDetails.namedCurve!=="prime256v1")throw Error("Expected P-256 key");writeFileSync("mobile/bundle/release-key.pub",createPublicKey(k).export({type:"spki",format:"der"}).toString("base64"));'
           mkdir -p release
+          if [[ "$BUNDLE_ONLY" == "true" ]]; then
+            cmp release/mobile-update-key.txt mobile/bundle/release-key.pub || { echo 'Signing key changed; full native rebuild required'; exit 1; }
+            node verify-release.mjs release mobile/bundle/release-key.pub
+          fi
+          cp mobile/bundle/release-key.pub release/mobile-update-key.txt
           git -C mobile rev-parse HEAD > release/upstream-revision.txt
       - name: Build mobile JavaScript
         working-directory: mobile/bundle
@@ -40,20 +66,24 @@ jobs:
           bun run build --build-minify
           cp dist/nexuscord.min.js ../../release/
       - uses: actions/setup-java@v4
+        if: inputs.bundle_only == false
         with:
           distribution: temurin
           java-version: '25'
       - name: Build Android loader
+        if: inputs.bundle_only == false
         working-directory: mobile/android/loader
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:assembleDebug "-Pendcord.bundleUrl=https://raw.githubusercontent.com/${RELEASE_REPO}/main/release/nexuscord.min.js" -Pendcord.requireSigned=true
           cp app/build/outputs/apk/debug/app-debug.apk ../../../release/NexusCord-Loader.apk
       - uses: actions/setup-java@v4
+        if: inputs.bundle_only == false
         with:
           distribution: temurin
           java-version: '17'
       - name: Build Android installer
+        if: inputs.bundle_only == false
         working-directory: mobile/android/installer
         run: |
           chmod +x gradlew
@@ -74,14 +104,21 @@ jobs:
           grep -F "application-label:'NexusCord Xposed'" loader-badging.txt
       - name: Sign and verify the release
         env:
-          ENDCORD_RELEASE_KEY: ${{ secrets.NEXUS_RELEASE_KEY }}
+          ENDCORD_RELEASE_KEY: ${{ secrets.NEXUS_UPDATE_KEY }}
         run: |
           node mobile/bundle/scripts/sign-release.mjs release
           node verify-release.mjs release mobile/bundle/release-key.pub
       - uses: actions/upload-artifact@v4
         with:
           name: nexuscord-android-experimental
-          path: release/
+          path: |
+            release/NexusCord-Mobile.apk
+            release/NexusCord-Loader.apk
+            release/nexuscord.min.js
+            release/nexuscord-release.json
+            release/nexuscord-release.sig
+            release/mobile-update-key.txt
+            release/upstream-revision.txt
           if-no-files-found: error
       - name: Archive corresponding source
         run: |
@@ -90,3 +127,13 @@ jobs:
         with:
           name: nexuscord-android-source
           path: mobile-source.tar.gz
+      - name: Publish signed mobile files together
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'NexusCord Publisher'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add -- release/NexusCord-Mobile.apk release/NexusCord-Loader.apk release/nexuscord.min.js release/nexuscord-release.json release/nexuscord-release.sig release/mobile-update-key.txt release/upstream-revision.txt
+          git diff --cached --quiet || git commit -m 'Publish signed NexusCord Mobile'
+          git push origin main
+          gh release create "mobile-8.8.0-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" mobile-source.tar.gz release/NexusCord-Mobile.apk release/NexusCord-Loader.apk release/nexuscord.min.js release/nexuscord-release.json release/nexuscord-release.sig --title 'NexusCord Mobile v8.8.0' --notes 'Signed Android build and corresponding source.'

@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import fs from 'node:fs';
+import path from 'node:path';
+// Presentation only: retain registry keys, translation lookup keys, attribution and service URLs.
+// Remove the promotional link label, without changing attribution elsewhere.
+export function cleanNoticeText(text){return text.replace(/\s*Support Endcord on GitHub[.!]?/gi, "").trimEnd();}
+export const displayExpression = '(s: string) => s.replace(/endcord/gi, "NexusCord").replace(/PandaVisits/g, "FoxVisits")';
+export function patchTranslations(s){
+ const fn=`\nexport const nexusLabel = (${displayExpression});\nconst nexusNoticeText = (s: string) => s.replace(/\\s*Support Endcord on GitHub[.!]?/gi, "").trimEnd();\n`;
+ if(s.includes('export const nexusLabel'))return s;
+ if(!s.includes('return res;')||!s.includes('if (lang === "en") return fallbackDescription;'))throw Error('Translation API changed');
+ return s.replace('return res;', 'return /support endcord on github/i.test(key) ? nexusNoticeText(res) : /https?:|copyright|license|contributor|donat|support endcord|github/i.test(key) ? res : nexusLabel(res);').replace('if (lang === "en") return fallbackDescription;', 'if (lang === "en") return nexusLabel(fallbackDescription);').replace('return getPluginDescDict(lang)[pluginName] ?? getDict(lang)[fallbackDescription] ?? fallbackDescription;', 'return nexusLabel(getPluginDescDict(lang)[pluginName] ?? getDict(lang)[fallbackDescription] ?? fallbackDescription);')+fn;
+}
+export function patchCard(s){return s.replace('name={plugin.name}',`name={(${displayExpression})(plugin.name)}`);}
+export function patchSearch(s){return s.replace('plugin.name.toLowerCase().includes(search)',`(${displayExpression})(plugin.name).toLowerCase().includes(search)`).replace('plugin.description.toLowerCase().includes(search)',`(${displayExpression})(plugin.description).toLowerCase().includes(search)`).replace(/\{!isFiltering && drawn >= plugins\.length && <EndOfListPanda\s*\/\s*>\}/g,'');}
+export function patchIcons(s){
+ // Replace the shared graphical logo and wordmark, not the imports that reference them.
+ s=s.replace(/return <PixelArt className=\{className\} rows=\{LOGO_ROWS\}[^\n]*?\/>;/, 'return <svg className={className} width={width} height={width} viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V5l14 14V5" stroke="#9ee2d7" strokeWidth="3" fill="none" strokeLinecap="round"/></svg>;');
+ s=s.replace(/return <PixelArt className=\{className\} rows=\{asleep \? SLEEPING_PANDA_ROWS : PANDA_ROWS\}[^\n]*?\/>;/, 'return <svg className={className} width={width} height={width} viewBox="0 0 32 32" aria-hidden="true"><path d="M3 5l9 6 4-4 4 4 9-6-2 15-11 10L5 20z" fill="#e99353"/><path d="M5 20l11 10 11-10-11 4z" fill="#fff1d9"/><path d="M9 15h3m8 0h3" stroke="#252525" strokeWidth="2" strokeLinecap="round"/><circle cx="16" cy="23" r="2" fill="#252525"/></svg>;');
+ return s.replace(/<span className=\{classes\(className, "ec-icon-smooth", "ec-wordmark"\)\}>Endcord<\/span>\s*<PixelArt[^\n]*?\/>/, '<span className={classes(className, "ec-wordmark")}>NexusCord</span>');
+}
+// Remove only the promotional card; keep contributor recognition and source-code access.
+export function patchGeneralSettings(s){
+ const card=/^[ \t]*<SpecialCard\s*\r?\n[ \t]*accent="honey"\s*\r?\n[ \t]*title=(?:\{t\("Support Endcord"\)\}|"Upstream credits")[\s\S]*?^[ \t]*\/>[ \t]*\r?\n/m;
+ if(card.test(s))s=s.replace(card,'');
+ else if(/title=(?:\{t\("Support Endcord"\)\}|"Upstream credits")/.test(s))throw Error('Support card layout changed; cannot safely remove it.');
+ return s.replace('v{VERSION} ·','v8.8.0 ·').replace('text={t("View Source Code")}','text="Upstream source code"');
+}
+// Keep the existing Theme Studio design model and callbacks; replace presentation only.
+export function patchStudio(s){
+ const section='<section className={Margins.bottom20}>';
+ s=s.replaceAll(section,'<section className="nexus-studio-section">');
+ const slider=(key,label,max,step,format)=>`<label className="nexus-studio-range"><span><strong>{t("${label}")}</strong><output>{${format}}</output></span><input className="nexus-range-input" type="range" min={0} max={${max}} step={${step}} value={design.${key}} onChange={event => change({ ...design, ${key}: Number(event.currentTarget.value) })} /></label>`;
+ for(const [key,label,max,step,format] of [['radius','Corners',2,0.01,'`${Math.round(design.radius * 100)}%`'],['glass','Glass menus',24,1,'`${Math.round(design.glass)} px`']]){
+   const target=new RegExp('<div className=\\{cl\\("label"\\)\\}>\\{t\\("'+label+'"\\)\\}\\s*</div>\\s*<Slider\\b[^]*?initialValue=\\{design\\.'+key+'\\}[^]*?/>');
+   if(!target.test(s))throw Error('Theme Studio slider changed: '+key);
+   s=s.replace(target,()=>slider(key,label,max,step,format));
+ }
+ return s.replace('showToast, Slider, TextInput','showToast, TextInput').replace('"endcord-studio.theme.css"','"nexuscord-studio.theme.css"');
+}
+// Replace upstream announcements, not source attribution or real upstream version constants.
+export function patchReleaseNotes(s){
+ const anchor='export const RELEASES: Release[] = [';
+ const at=s.indexOf(anchor);
+ if(at<0)throw Error('Release notes source changed');
+ return s.slice(0,at)+`export const RELEASES: Release[] = [
+  { version: "8.8.0", summary: "Signed NexusCord update channel.", highlights: [
+    { Icon: SlidersIcon, title: "NexusCord Updates", description: "Check for publisher-signed Windows releases from Performance Center. Existing settings stay in place." },
+    { Icon: SlidersIcon, title: "Faster navigation", description: "Core navigation styles shorten visual transitions. No plugin to enable, no extra message requests." },
+    { Icon: SparkleIcon, title: "Owner recognition", description: "A built-in ID-checked profile section identifies the three project owners, independent of custom badges." },
+    { Icon: SlidersIcon, title: "Shared custom badges", description: "Choose PNG, GIF or WebP files in NexusSharedBadges settings. Shared visibility still requires a published registry." },
+    { Icon: AppsIcon, title: "Registry controls", description: "Check registry status and refresh shared badges from the file picker. Local badges stay private." },
+    { Icon: SparkleIcon, title: "No forced Discord theme", description: "NexusCord no longer applies a default makeover to Discord. Theme Studio and custom CSS control your chosen appearance." },
+    { Icon: AppsIcon, title: "Community controlled", description: "No paid subscription. Registry administrators approve badge artwork; users share the same registry address." },
+    { Icon: EndcordMark, title: "Faster repeat installation", description: "Reuse verified build output when the source, toolchain and patch kit have not changed." }
+  ] }
+];
+`;
+}
+export function patchReleaseModal(s){
+ const before='release = RELEASES.find(({ version }) => compareVersions(version, VERSION) <= 0)';
+ if(!s.includes(before))throw Error('Release modal selection changed');
+ return s.replace(before,'release = RELEASES[0]').replace('title={t("What\'s new in Endcord {version}", { version: release.version })}', 'title={`What\'s new in NexusCord ${release.version}`}').replace('t("Endcord updated to {version}", { version: release.version })','`NexusCord updated to ${release.version}`').replace('if (lastSeen !== VERSION) await DataStore.set(LAST_SEEN_KEY, VERSION);','const current = RELEASES[0]?.version;\n    if (!current) return;\n    if (lastSeen !== current) await DataStore.set(LAST_SEEN_KEY, current);').replace('pickUnseenRelease(RELEASES, VERSION, lastSeen, justUpdated)','pickUnseenRelease(RELEASES, current, lastSeen, justUpdated)').replace('compareVersions, pickUnseenRelease','pickUnseenRelease');
+}
+export function patchSurfaces(src){
+ const report=[];
+ function apply(rel,fn,required=false){const f=path.join(src,rel);if(!fs.existsSync(f)){if(required)throw Error('Missing interface source: '+rel);report.push('not found: '+rel);return;}const old=fs.readFileSync(f,'utf8'),next=fn(old);if(next!==old){fs.writeFileSync(f,next);report.push('patched: '+rel);}else if(required)throw Error('Interface changed: '+rel);else report.push('no matching presentation: '+rel);}
+ apply('src/utils/i18n/index.ts',patchTranslations,true);
+ apply('src/components/EndcordIcons.tsx',patchIcons,true);
+ apply('src/components/settings/tabs/plugins/PluginCard.tsx',patchCard,true);
+ apply('src/components/settings/tabs/plugins/index.tsx',patchSearch,true);
+ apply('src/components/settings/tabs/plugins/PluginModal.tsx',s=>s.replace(/>\{plugin\.name\}</g,`>{(${displayExpression})(plugin.name)}<`).replace(/title=\{plugin\.name\}/g,`title={(${displayExpression})(plugin.name)}`));
+ apply('src/components/settings/tabs/diagnostics/index.tsx',s=>s.replace(/>\{row\.name\}</g,`>{(${displayExpression})(row.name)}<`).replace(/>\{name\}</g,`>{(${displayExpression})(name)}<`));
+ apply('src/plugins/endcordToolbox/index.tsx',s=>s.replace('tooltip={isShown ? null : "Endcord"}', 'tooltip={isShown ? null : "NexusCord"}'),true);
+ apply('src/plugins/endcordToolbox/ControlCenter.tsx',s=>s.replace('>{VERSION}</button>','>8.8.0</button>'));
+ apply('src/components/settings/tabs/endcord/index.tsx',patchGeneralSettings,true);
+ apply('src/plugins/themeStudio/StudioTab.tsx',patchStudio,true);
+ apply('src/components/whatsNew/releases.ts',patchReleaseNotes,true);
+ apply('src/components/whatsNew/index.tsx',patchReleaseModal,true);
+ apply('src/plugins/themeStudio/design.ts',s=>s.replace('name: "Endcord", design: { accent: "#3d74e0", background: "#10182a", radius: 1, glass: 10, font: "geometric" }','name: "NexusCord", design: { accent: "#287f76", background: "#191c20", radius: 0.85, glass: 0, flat: true, font: "system" }'),true);
+ // Suppress the end-of-list popup at its source, including calls from other lists.
+ apply('src/components/delight/index.tsx',s=>s.replace(/peek\(t\("you made it to the end! 🐼"\)\);/g,'/* NexusCord: no end-of-list popup */'));
+ // Recolor the shared pixel-art mascot into a fox; internal exported names stay stable.
+ apply('src/components/settings/SpecialCard.tsx',s=>s.replace(/export const PANDA_ROWS = \[[\s\S]*?\];/,`export const PANDA_ROWS = ${JSON.stringify(['.kk...........kk.','.kKk.........kKk.','.kWWk.......kWWk.','.kWWWkkkkkkkWWWk.','.kWWWWWWWWWWWWWk.','kWWWWWWWWWWWWWWWk','kWWKWWWWWWWWWKWWk','kWWKWWWWWWWWWKWWk','kWWWWWWWWWWWWWWWk','.kWWPPWWWWWPPWWk.','..kPPPPP PPPPPk..'.replace(' ','P'),'...kPPPPKPPPPk...','....kPPKKKPPk....','.....kkPPPkk.....','.......kkk.......','.................'])};`).replace(/export const PANDA_PALETTE = \{[^\n]*\};/,'export const PANDA_PALETTE = { K: "#282828", k: "#9C532C", W: "#E99353", w: "#BB713F", E: "#FFF1D9", P: "#FFF1D9" };').replace(/export const SLEEPING_PANDA_ROWS = [^\n]*;/,'export const SLEEPING_PANDA_ROWS = PANDA_ROWS;'));
+ return report;
+}

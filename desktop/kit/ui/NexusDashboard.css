@@ -1,0 +1,73 @@
+
+.nexus-dashboard{color:var(--text-normal);max-width:920px;display:grid;gap:16px;padding:10px 0 28px}
+.nexus-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;padding:20px;border:1px solid color-mix(in srgb, var(--brand-experiment,#147d76) 40%, transparent);border-radius:18px;background:radial-gradient(circle at top right,transparent,transparent 35%),linear-gradient(135deg,#147d7630,transparent 70%),var(--background-secondary)}
+.nexus-brand-lockup{display:flex;align-items:center;gap:14px}.nexus-logo-wrap{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#147d76,#239f90);color:#fff;box-shadow:0 8px 24px #147d7630}
+.nexus-dashboard h1{font-size:28px;font-weight:800;margin:0;color:var(--header-primary);letter-spacing:-.03em}.nexus-dashboard h2{font-size:18px;font-weight:700;margin:0 0 8px;color:var(--header-primary)}.nexus-dashboard p{margin:6px 0;line-height:1.55}.nexus-dashboard small{color:var(--text-muted)}
+.nexus-mascot{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--background-tertiary)}.nexus-mascot svg{width:58px;height:58px;color:#f3aa70;flex:none}
+.nexus-tabs{display:flex;gap:8px;flex-wrap:wrap}.nexus-tabs button,.nexus-dashboard button{appearance:none;border:none;background:var(--background-secondary-alt,#404249);color:var(--text-normal);border-radius:10px;padding:9px 12px;font-weight:650;cursor:pointer;transition:transform .12s ease,background .12s ease}.nexus-tabs button[aria-pressed="true"],.nexus-dashboard button[aria-pressed="true"]{background:linear-gradient(135deg,#147d76,#239f90);color:#fff}.nexus-dashboard button:hover{transform:translateY(-1px)}.nexus-dashboard button:disabled{opacity:.5;cursor:default;transform:none}
+.nexus-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.nexus-metrics article,.nexus-dashboard section,.nexus-crash-card{padding:16px;border:1px solid var(--background-modifier-accent);background:var(--background-secondary);border-radius:16px}.nexus-metrics strong{display:block;font-size:22px;margin-top:6px}
+.nexus-chip-row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.nexus-dashboard input{width:100%;box-sizing:border-box;border:none;border-radius:12px;background:var(--background-tertiary);color:var(--text-normal);padding:11px 12px;margin-top:6px}
+.nexus-list{max-height:280px;overflow:auto;margin-top:12px;border-top:1px solid var(--background-modifier-accent)}.nexus-list div{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--background-modifier-accent)}.nexus-list div span{flex:1;overflow-wrap:anywhere}.nexus-list div button{min-width:36px;padding:4px 8px}
+.nexus-brand-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.nexus-brand-grid article{padding:14px;border-radius:14px;background:var(--background-tertiary);display:grid;gap:6px}
+.nexus-crash-card code{display:block;margin-top:10px;padding:10px;border-radius:12px;background:var(--background-tertiary);overflow:auto;white-space:pre-wrap}
+html[data-nexus-compact="1"] [class*="messageListItem_"] [class*="groupStart_"]{margin-top:.6rem!important}
+.nexus-dashboard [role="status"]{overflow-wrap:anywhere}
+.nexus-dashboard button:focus-visible,.nexus-dashboard input:focus-visible{outline:2px solid var(--text-link);outline-offset:2px}
+@media (max-width:720px){.nexus-hero{grid-template-columns:1fr}.nexus-mascot{justify-content:flex-start}}/* NexusCord appearance: mod surfaces only. */
+:root .vc-settings-tab,:root .ec-control-root,:root .nexus-dashboard,:root [class*="ec-modal-"] {
+ --ec-night:#191c20!important; --ec-line:#343a3e!important; --ec-ice:#9ee2d7!important; --ec-cobalt:#287f76!important; --ec-paper:#edf2f1!important; --ec-mist:#a7b6b5!important; --ec-radius:8px!important; --ec-radius-lg:12px!important; --ec-pc:none!important; --ec-pc4:none!important; --ec-dots:none!important; --ec-font-display:system-ui,sans-serif!important; --ec-motion-base:0ms!important; --ec-motion-slow:0ms!important; --ec-motion-fast:0ms!important;
+}
+:root .vc-settings-tab { padding:24px!important; background:#191c20!important; border:1px solid #343a3e!important; border-radius:12px!important; clip-path:none!important; animation:none!important; color:#edf2f1; }
+:root .vc-settings-tab::before {background:#191c20!important;clip-path:none!important;}
+:root .vc-settings-tab::after,:root .ec-control-panel::after {background-image:none!important;}
+:root .vc-settings-tab > *, :root .ec-control-content > * {animation:none!important;}
+:root .ec-control-panel {background:#191c20!important; border:1px solid #343a3e; border-radius:12px;clip-path:none!important;}
+:root .ec-control-panel::before {background:#191c20!important;clip-path:none!important;}
+:root .ec-control-root {filter:none!important; width:336px;}
+:root .vc-settings-tab :is(.ec-home-card,.ec-home-action,.ec-home-logo,.ec-card-root,.vc-addon-card),:root .ec-control-root :is(.ec-control-row,.ec-control-switch-row,.ec-mark-tile) {background:#252a2e!important;border-radius:8px!important;box-shadow:none!important;}
+:root .vc-settings-tab :is(.ec-home-card,.ec-home-action,.ec-home-logo,.ec-card-root,.vc-addon-card)::before {background:#252a2e!important;border-radius:8px!important;}
+:root .vc-settings-tab :is(input,textarea),:root .nexus-dashboard input {background:#14171a!important;color:#e8edee!important;border:1px solid #3c4548!important;border-radius:8px!important;}
+:root .vc-settings-tab .vc-plugins-grid {gap:12px!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))!important;}
+:root .vc-settings-tab .ec-home-header {padding:0 0 20px;border-bottom:1px solid #3c4548;}
+:root .vc-settings-tab .ec-home-actions {grid-template-columns:repeat(auto-fit,minmax(160px,1fr));}
+:root .vc-settings-tab .ec-home-group-title {letter-spacing:.03em;color:#9ee2d7;font-size:13px;}
+:root .ec-home-logo svg,:root .ec-control-boop svg {color:#eaa66c;}
+:root .ec-control-snore,:root .ec-control-sparks {display:none!important;}
+:root .nexus-dashboard header {background:#202825!important;border-color:#354c47!important;}
+/* No avatar, badge, banner, decoration, profile-effect or message-media selectors. */
+html[data-nexus-perf="low"] .nexus-dashboard *,html[data-nexus-perf="minimal"] .nexus-dashboard * {animation:none!important;transition:none!important;}
+html[data-nexus-perf="minimal"] .ec-control-root {filter:none!important;}
+:root .vc-settings-tab :is(button[role="switch"], [class^="slider_"]),:root .ec-control-root button[role="switch"]{border-radius:99px;}
+:root .vc-settings-tab :is([class*="ec-home-action"],[class*="ec-card-button"],button),:root .ec-control-root button {font-family:system-ui,"Segoe UI",sans-serif;}
+:root .vc-settings-tab .ec-card-root {border-left:3px solid #287f76;}
+
+/* Keep the mascot heading and performance content visibly separated. */
+.nexus-dashboard > .nexus-hero { margin-bottom: 16px; }
+.nexus-dashboard .nexus-mascot > div { display: flex; flex-direction: column; gap: 6px; }
+.nexus-dashboard > .nexus-metrics { margin-bottom: 8px; }
+
+/* Theme Studio: independently styled controls; only inside the mod tab. */
+:root .vc-settings-tab .ec-studio-hero{display:flex;align-items:center;gap:20px;padding:20px!important;border:1px solid #38504a;border-radius:16px!important;background:#202b29!important;box-shadow:none!important;flex-wrap:wrap;}
+:root .vc-settings-tab .ec-studio-hero-text{flex:1;min-width:170px;}
+:root .vc-settings-tab .ec-studio-presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px;}
+:root .vc-settings-tab .ec-studio-preset{padding:10px!important;border:1px solid #394744!important;border-radius:14px!important;background:#242b2a!important;box-shadow:none!important;}
+:root .vc-settings-tab .ec-studio-preset:is(:hover,.ec-studio-active){border-color:#86d8c7!important;background:#293e38!important;}
+:root .vc-settings-tab .ec-studio-preset-name{display:block;padding-top:9px;font-weight:650;font-family:system-ui,sans-serif;}
+:root .vc-settings-tab .nexus-studio-section{padding:18px;margin:16px 0;border:1px solid #343e3b;border-radius:14px;background:#202524;color:#edf2f1;}
+:root .vc-settings-tab .ec-studio-color{display:flex;align-items:center;gap:14px;padding:12px 0;flex-wrap:wrap;}
+:root .vc-settings-tab input.ec-studio-swatch[type=color]{padding:4px!important;width:54px!important;height:48px!important;border-radius:12px!important;cursor:pointer;flex:none;}
+:root .vc-settings-tab .ec-studio-color-text{flex:1;min-width:130px;}
+:root .vc-settings-tab .ec-studio-choices{display:flex;gap:6px;flex-wrap:wrap;padding:5px;background:#171c1b;border:1px solid #35413e;border-radius:11px;}
+:root .vc-settings-tab .ec-studio-choice{border:1px solid transparent!important;padding:8px 12px!important;border-radius:7px!important;background:transparent!important;color:#b7c7c3!important;}
+:root .vc-settings-tab .ec-studio-choice[aria-checked=true]{background:#30544a!important;color:#e8fff7!important;border-color:#599a88!important;}
+:root .vc-settings-tab .ec-studio-label{font-weight:650;color:#c4ded6;margin-bottom:8px;}
+:root .vc-settings-tab .nexus-studio-range{display:grid;gap:8px;padding:12px 0 16px;}
+:root .vc-settings-tab .nexus-studio-range span{display:flex;justify-content:space-between;gap:12px;color:#a9d9cb;font-variant-numeric:tabular-nums;}
+:root .vc-settings-tab input.nexus-range-input[type=range]{appearance:none!important;display:block!important;width:100%!important;height:8px!important;padding:0!important;min-height:0!important;border:0!important;border-radius:99px!important;background:#3a5750!important;cursor:pointer;accent-color:#9ee2d7;}
+:root .vc-settings-tab input.nexus-range-input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border:2px solid #d6f7ed;border-radius:50%;background:#287f76;}
+:root .vc-settings-tab .ec-studio-share{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+:root .vc-settings-tab .ec-studio-share > :first-child{flex:1;min-width:140px;}
+:root .vc-settings-tab .ec-studio-actions{display:flex;gap:8px;flex-wrap:wrap;}
+:root .vc-settings-tab .ec-studio-choice:focus-visible,:root .vc-settings-tab .ec-studio-preset:focus-visible,:root .vc-settings-tab .nexus-range-input:focus-visible{outline:2px solid #9ee2d7;outline-offset:3px;}
+
+.nexus-dashboard .nexus-diagnostic-text{width:100%;box-sizing:border-box;resize:vertical;padding:12px;margin:8px 0;background:var(--background-tertiary);color:var(--text-normal);border:1px solid var(--background-modifier-accent);border-radius:8px;font-family:monospace}
