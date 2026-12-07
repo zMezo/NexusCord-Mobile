@@ -1,0 +1,15 @@
+import {createPrivateKey,createPublicKey,createHash,sign,verify} from 'node:crypto';
+import {readFileSync,writeFileSync} from 'node:fs';
+const key=createPrivateKey(process.env.NEXUS_UPDATE_KEY);
+if(key.asymmetricKeyType!=='ec'||key.asymmetricKeyDetails.namedCurve!=='prime256v1')throw Error('Expected P-256 signing key');
+const pub=createPublicKey(key);
+const version=JSON.parse(readFileSync('web-lite/extension/manifest.json','utf8')).version;
+if(!/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(version))throw Error('Invalid version');
+const file='nexuscord-web-lite-'+version+'.zip';
+const data=readFileSync('web-release/'+file);
+if(data.length>16*1024*1024)throw Error('Oversized package');
+const payload=Buffer.from(JSON.stringify({schema:1,platform:'web-lite',version,file,size:data.length,sha256:createHash('sha256').update(data).digest('hex')}));
+const signature=sign('sha256',payload,key);
+if(!verify('sha256',payload,pub,signature))throw Error('Signature verification failed');
+writeFileSync('web-release/web-update.json',JSON.stringify({payload:payload.toString('base64'),signature:signature.toString('base64')}));
+writeFileSync('web-release/public-key.txt',pub.export({type:'spki',format:'der'}).toString('base64'));

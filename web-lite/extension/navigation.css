@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Scope to navigation wrappers. Never hide or alter profile effects, banners or decorations. */
+:root :is([class^="guilds_"],[class^="sidebarList_"],[class^="channels_"],[class^="privateChannels_"],[class^="chatContent_"]) {transition-duration:1ms!important;transition-delay:0ms!important;}
+:root :is([class^="guilds_"],[class^="sidebarList_"],[class^="channels_"],[class^="privateChannels_"]) :is([class^="link_"],[class^="listItem_"],[class^="channel_"]) {transition-duration:1ms!important;transition-delay:0ms!important;}
+:root :is([class^="guilds_"],[class^="sidebarList_"],[class^="channels_"],[class^="privateChannels_"]) [class^="scroller_"] {scroll-behavior:auto!important;}
+:root[data-nexus-web-motion="true"] :is([class^="guilds_"],[class^="sidebarList_"],[class^="channels_"],[class^="privateChannels_"]) :is([class^="link_"],[class^="listItem_"],[class^="channel_"]) {animation-duration:1ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;}
+:root[data-nexus-web-compact="true"] [class^="messageListItem_"] [class*="groupStart_"] {margin-top:.6rem!important;}

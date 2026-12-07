@@ -1,0 +1,65 @@
+name: NexusCord Web Lite signed publisher
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: nexuscord-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'zMezo/NexusCord-Mobile'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - name: Test updater
+        run: cd web-lite && GO111MODULE=off go test -v
+      - name: Package extension
+        run: |
+          mkdir -p web-release
+          python - <<'PY'
+          import json, pathlib, zipfile, re
+          root=pathlib.Path('web-lite/extension')
+          version=json.loads((root/'manifest.json').read_text())['version']
+          assert re.fullmatch(r'\d{1,5}\.\d{1,5}\.\d{1,5}',version)
+          with zipfile.ZipFile(f'web-release/nexuscord-web-lite-{version}.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for f in sorted(root.rglob('*')):
+                  if f.is_file(): z.write(f,f.relative_to(root).as_posix())
+          with open(__import__('os').environ['GITHUB_ENV'],'a') as f: f.write(f'WEB_VERSION={version}\n')
+          PY
+          for f in web-lite/extension/*.js; do node --check "$f"; done
+      - name: Sign release
+        env:
+          NEXUS_UPDATE_KEY: ${{ secrets.NEXUS_UPDATE_KEY }}
+        run: node web-lite/sign.mjs
+      - name: Compile pinned Windows updater
+        run: |
+          key=$(cat web-release/public-key.txt)
+          cd web-lite
+          GO111MODULE=off GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -X main.trustedKey=$key" -o ../web-release/NexusCord-Web-Updater.exe updater.go
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexuscord-web-lite-${{ env.WEB_VERSION }}
+          path: |
+            web-release/NexusCord-Web-Updater.exe
+            web-release/nexuscord-web-lite-${{ env.WEB_VERSION }}.zip
+            web-release/web-update.json
+          if-no-files-found: error
+      - name: Publish signed package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'NexusCord Publisher'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add -- web-release/web-update.json "web-release/nexuscord-web-lite-$WEB_VERSION.zip"
+          git diff --cached --quiet || git commit -m "Publish Web Lite $WEB_VERSION"
+          git push origin main
+          tag="web-lite-v$WEB_VERSION"
+          gh release create "$tag" web-release/NexusCord-Web-Updater.exe "web-release/nexuscord-web-lite-$WEB_VERSION.zip" web-release/web-update.json --title "NexusCord Web Lite v$WEB_VERSION" --notes 'Signed browser extension and Windows updater. Load the installed extension folder once and reload after updates. Corresponding source is in the repository.' || gh release upload "$tag" web-release/NexusCord-Web-Updater.exe "web-release/nexuscord-web-lite-$WEB_VERSION.zip" web-release/web-update.json --clobber

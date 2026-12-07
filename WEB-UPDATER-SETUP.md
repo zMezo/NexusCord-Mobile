@@ -1,0 +1,22 @@
+# NexusCord Web Lite 8.8.1 — signed updater
+
+This is an additive patch for the public `zMezo/NexusCord-Mobile` repository, not a replacement for PC or Android. It updates the independent Lite extension only, not the experimental Full plugin edition. No paid service or administrator access is needed. Chrome/Edge/Brave must allow unpacked extensions. The Windows x64 helper downloads verified extension packages at the user's request or optionally at Windows sign-in. It never changes browser security policies or fetches scripts directly from the extension. Chrome still requires manual extension reload (and Discord refresh) to activate new code; it may be necessary to close the browser if files are locked.
+
+## Owner setup (once)
+1. Extract this ZIP to Downloads/NexusCord-Web-Updater-v8.8.1. From the existing Git working folder run `robocopy "%USERPROFILE%\Downloads\NexusCord-Web-Updater-v8.8.1" "." /E /XD .git`. Robocopy exit codes 0–7 are normal.
+2. Use the new P-256 `NEXUS_UPDATE_KEY` GitHub Actions secret from the v8.8.0 PC/mobile updater setup. If not yet configured, follow that kit's Generate-Update-Key.mjs instructions. Do not use or re-upload the older exposed signing key. Do not include private keys in the repository. Keep the same trusted key for all future releases; rotating it requires distributing a new trusted updater.
+3. Run separately: `git add web-lite .github/workflows/web-lite.yml WEB-UPDATER-SETUP.md`, `git commit -m "Add signed Web Lite updater"`, `git push origin main`. If your local main is behind the remote, synchronize safely before pushing (do not force push). The publisher shares the existing PC/mobile workflow concurrency group.
+4. In Actions select **NexusCord Web Lite signed publisher**, Run workflow on main. The job tests the updater, packages the extension, signs the exact ZIP, compiles an EXE with the signing public key embedded, commits the signed package/manifest to web-release, and uploads a GitHub Release. GitHub must permit Actions to write repository contents. The EXE is not Authenticode signed; Windows may display a warning. Verify that you trust the repository and build before running it.
+5. After successful publishing, download the EXE from https://github.com/zMezo/NexusCord-Mobile/releases/tag/web-lite-v8.8.1. The link does not exist until the workflow succeeds.
+
+## User setup (once)
+1. Launch NexusCord-Web-Updater.exe and choose 1. The updater verifies the signature and SHA-256 before installing. It prints the fixed folder `%LOCALAPPDATA%\NexusCord-Web-Lite\Extension`.
+2. In Chrome visit chrome://extensions (Edge: edge://extensions; Brave: brave://extensions). Enable Developer mode, click Load unpacked and select that folder. Disable any older NexusCord extension to avoid conflicts. Moving an older unpacked installation to this new path may reset its settings because Chrome can assign a different extension ID. Future updates keep the same path and do not touch browser storage.
+3. Refresh Discord. Choose 2 in the updater to enable an optional Windows sign-in check; choose 3 to disable it. A visible startup command launches the installed helper only after opt-in. To manually check at any time, run the EXE and choose 1. When an update is installed, reload the extension from the browser extensions page and refresh Discord. The helper does not update itself automatically.
+4. For uninstall, disable sign-in checks with option 3, remove the extension in the browser, then delete the NexusCord-Web-Lite folder from LocalAppData. Do not remove unrelated files.
+
+## Future extension releases
+Change files inside web-lite/extension, bump its manifest.json version (strictly increasing three-part version), commit/push, and run the same workflow. Never modify signed packages manually. Existing helpers reject downgrades, wrong signatures, and mismatched hashes; users do not need a new EXE/ZIP for ordinary extension updates. The workflow uses the same signing key as PC/Android but a different platform identifier and separate release files.
+
+## Test status
+Seven Go tests cover signature validation, tampering, checksums, version comparison, unpacking, unsafe archive paths, and wrong manifest versions. Windows x64 cross-compilation passed. No Windows or live Discord browser execution was performed here; the GitHub publisher still needs its first run. This is not a Chrome Web Store distribution or silent in-browser update system. Discord mods may violate Discord terms. GPL-3.0-or-later; corresponding source and license included.
