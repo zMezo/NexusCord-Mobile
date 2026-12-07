@@ -1,25 +1,35 @@
 name: NexusCord Android experimental build
 on:
   workflow_dispatch:
+    inputs:
+      release_repository:
+        description: 'Public release repository (owner/repo, e.g. zMezo/NexusCord-Mobile-Releases)'
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      RELEASE_REPO: ${{ inputs.release_repository }}
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Validate branding patch
+        run: node --test branding.test.mjs
       - name: Prepare source and public verification key
         env:
           NEXUS_RELEASE_KEY: ${{ secrets.NEXUS_RELEASE_KEY }}
         run: |
           set -euo pipefail
+          [[ "$RELEASE_REPO" =~ ^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+$ ]] || { echo 'Invalid release repository; enter owner/repo'; exit 1; }
           test -n "$NEXUS_RELEASE_KEY" || { echo 'Missing NEXUS_RELEASE_KEY secret'; exit 1; }
           git clone --depth 1 --branch next https://github.com/Endcord/endcord-mobile.git mobile
-          node apply.mjs mobile
+          node apply.mjs mobile "$RELEASE_REPO"
           node --input-type=module -e 'import {createPrivateKey,createPublicKey} from "node:crypto";import {writeFileSync} from "node:fs";const k=createPrivateKey(process.env.NEXUS_RELEASE_KEY);if(k.asymmetricKeyType!=="ec"||k.asymmetricKeyDetails.namedCurve!=="prime256v1")throw Error("Expected P-256 key");writeFileSync("mobile/bundle/release-key.pub",createPublicKey(k).export({type:"spki",format:"der"}).toString("base64"));'
           mkdir -p release
           git -C mobile rev-parse HEAD > release/upstream-revision.txt
@@ -28,7 +38,7 @@ jobs:
         run: |
           bun install --frozen-lockfile
           bun run build --build-minify
-          cp dist/endcord.min.js ../../release/
+          cp dist/nexuscord.min.js ../../release/
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -37,8 +47,8 @@ jobs:
         working-directory: mobile/android/loader
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:assembleDebug "-Pendcord.bundleUrl=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/release/endcord.min.js" -Pendcord.requireSigned=true
-          cp app/build/outputs/apk/debug/app-debug.apk ../../../release/endcord-xposed.apk
+          ./gradlew --no-daemon :app:assembleDebug "-Pendcord.bundleUrl=https://raw.githubusercontent.com/${RELEASE_REPO}/main/release/nexuscord.min.js" -Pendcord.requireSigned=true
+          cp app/build/outputs/apk/debug/app-debug.apk ../../../release/NexusCord-Loader.apk
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -47,14 +57,27 @@ jobs:
         working-directory: mobile/android/installer
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:assembleDebug "-Pendcord.loaderUrl=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/release/endcord-xposed.apk"
+          ./gradlew --no-daemon :app:assembleDebug "-Pendcord.loaderUrl=https://raw.githubusercontent.com/${RELEASE_REPO}/main/release/NexusCord-Loader.apk"
           mapfile -t apks < <(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk')
           test "${#apks[@]}" = 1
-          cp "${apks[0]}" ../../../release/endcord-installer.apk
-      - name: Sign the release
+          cp "${apks[0]}" ../../../release/NexusCord-Mobile.apk
+      - name: Verify Android package names and labels
+        run: |
+          set -euo pipefail
+          aapt=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
+          test -x "$aapt"
+          "$aapt" dump badging release/NexusCord-Mobile.apk > installer-badging.txt
+          "$aapt" dump badging release/NexusCord-Loader.apk > loader-badging.txt
+          grep -F "package: name='com.nexuscord.installer'" installer-badging.txt
+          grep -F "application-label:'NexusCord Installer'" installer-badging.txt
+          grep -F "package: name='com.nexuscord.loader'" loader-badging.txt
+          grep -F "application-label:'NexusCord Xposed'" loader-badging.txt
+      - name: Sign and verify the release
         env:
           ENDCORD_RELEASE_KEY: ${{ secrets.NEXUS_RELEASE_KEY }}
-        run: node mobile/bundle/scripts/sign-release.mjs release
+        run: |
+          node mobile/bundle/scripts/sign-release.mjs release
+          node verify-release.mjs release mobile/bundle/release-key.pub
       - uses: actions/upload-artifact@v4
         with:
           name: nexuscord-android-experimental
@@ -62,7 +85,7 @@ jobs:
           if-no-files-found: error
       - name: Archive corresponding source
         run: |
-          tar --exclude='.git' --exclude='node_modules' --exclude='build' --exclude='.gradle' --exclude='dist' -czf mobile-source.tar.gz mobile
+          tar --exclude='.git' --exclude='node_modules' --exclude='build' --exclude='.gradle' --exclude='dist' -czf mobile-source.tar.gz mobile apply.mjs verify-release.mjs branding.test.mjs overlay .github README.md
       - uses: actions/upload-artifact@v4
         with:
           name: nexuscord-android-source
