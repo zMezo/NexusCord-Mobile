@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {createRequire} from 'node:module';import {createHash,generateKeyPairSync,sign} from 'node:crypto';import {patchUpdatePreload} from '../scripts/brand.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {createRequire} from 'node:module';import {createHash,generateKeyPairSync,sign} from 'node:crypto';import {patchUpdatePreload,patchWindowsBuildTarget} from '../scripts/brand.mjs';
 const require=createRequire(import.meta.url),ts=require('typescript');
 const code=ts.transpileModule(fs.readFileSync(new URL('../ui/NexusUpdateVerify.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const mod={exports:{}};Function('require','exports','module',code)(require,mod.exports,mod);
@@ -11,3 +11,5 @@ test('untrusted key and tampered manifest fail closed',()=>{assert.throws(()=>re
 test('wrong platform, malicious path, malformed versions and oversize refused',()=>{for(const fields of [{platform:'android'},{file:'../evil.exe'},{version:'9.1'},{size:999999999},{sha256:'x'}])assert.throws(()=>readRelease(envelope({...release,...fields}),pub));});
 test('monotonic semver',()=>{assert(newer('8.10.0','8.9.9'));assert(!newer('8.8.0','8.8.0'));assert(!newer('8.7.9','8.8.0'));});
 test('preload only exposes fixed update methods',()=>{const input='if (isDiscordOrigin(window.origin)) {contextBridge.exposeInMainWorld("EndcordNative", EndcordNative);}';const out=patchUpdatePreload(input);assert.match(out,/NexusUpdates/);assert.match(out,/nexus:update:check/);assert.equal(patchUpdatePreload(out),out);assert.throws(()=>patchUpdatePreload('missing anchor'));});
+
+test('Windows publisher preserves Windows-only handlers when compiling on Linux',()=>{const input='if (defines.IS_STANDALONE === "false") { defines["process.platform"] = JSON.stringify(process.platform); }';const out=patchWindowsBuildTarget(input);assert.match(out,/JSON\.stringify\("win32"\)/);assert(!out.includes('JSON.stringify(process.platform)'));assert.equal(patchWindowsBuildTarget(out),out);assert.throws(()=>patchWindowsBuildTarget('missing target declaration'));});

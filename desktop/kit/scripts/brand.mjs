@@ -33,7 +33,13 @@ export function patchSettingsRegistration(s) {
   s = s.replace(/^[ \t]*!IS_STANDALONE && PatchHelperTab && buildEntry\(\{\s*key: "endcord_patch_helper",[\s\S]*?^[ \t]*\}\),[ \t]*\r?\n/m, "");
   return s.replace("`Endcord ${gitHash}${additionalInfo}`", "`NexusCord v8.8.0 (${gitHash})${additionalInfo}`");
 }
+// This kit builds the Windows Discord runtime even when CI runs on Linux.
+// Upstream folds process.platform into the bundle, so target Windows explicitly.
+export function patchWindowsBuildTarget(s) {
+  return replaceRequired(s, 'defines["process.platform"] = JSON.stringify(process.platform);', 'defines["process.platform"] = JSON.stringify("win32");');
+}
 export function brand(src, root) {
+  edit(path.join(src, 'scripts/build/build.mjs'), patchWindowsBuildTarget);
   const settingsCore = path.join(src, 'src/plugins/_core/settings.tsx');
   edit(settingsCore, patchSettingsRegistration);
 

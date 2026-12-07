@@ -131,9 +131,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git config user.name 'NexusCord Publisher'
-          git config user.email 'github-actions[bot]@users.noreply.github.com'
-          git add -- release/NexusCord-Mobile.apk release/NexusCord-Loader.apk release/nexuscord.min.js release/nexuscord-release.json release/nexuscord-release.sig release/mobile-update-key.txt release/upstream-revision.txt
-          git diff --cached --quiet || git commit -m 'Publish signed NexusCord Mobile'
-          git push origin main
+          set -euo pipefail
+          bash .github/scripts/publish-android.sh "$GITHUB_SHA"
           gh release create "mobile-8.8.0-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" mobile-source.tar.gz release/NexusCord-Mobile.apk release/NexusCord-Loader.apk release/nexuscord.min.js release/nexuscord-release.json release/nexuscord-release.sig --title 'NexusCord Mobile v8.8.0' --notes 'Signed Android build and corresponding source.'
