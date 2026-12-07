@@ -21,7 +21,7 @@ jobs:
           cache: false
       - name: Prepare build tools
         run: |
-          npm install -g pnpm typescript
+          npm install -g pnpm typescript@5.8.3
           export NODE_PATH=$(npm root -g)
           TYPESCRIPT_PATH=typescript node --test desktop/kit/tests/*.test.mjs
           TYPESCRIPT_PATH=typescript node desktop/kit/tests/smoke.cjs
@@ -68,3 +68,4 @@ jobs:
           git diff --cached --quiet || git commit -m 'Publish Windows v8.8.0'
           git push origin main
           gh release create pc-v8.8.0 windows-source.tar.gz release/NexusCord-PC.exe release/pc-update.json --title 'NexusCord PC v8.8.0' --notes 'Signed Windows build and corresponding source.' || gh release upload pc-v8.8.0 windows-source.tar.gz release/NexusCord-PC.exe release/pc-update.json --clobber
+
