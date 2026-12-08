@@ -16,10 +16,10 @@ const work = join(root, 'upstream');
 const src = join(work, 'Endcord');
 const win = process.platform === 'win32';
 const action = process.argv[2] ?? 'build';
-const RELEASE = '8.8.4';
+const RELEASE = '8.8.5';
 const verifyRelease = dir => verifyDist(dir, RELEASE);
 function run(bin, args, cwd = root, capture = false) {
-    const result = spawnSync(bin, args, { cwd, shell: win && bin === 'pnpm', encoding: 'utf8', stdio: ['ignore','pipe','pipe'], maxBuffer: 64*1024*1024 });
+    const result = spawnSync(bin, args, { cwd, windowsHide: true, shell: win && bin === 'pnpm', encoding: 'utf8', stdio: ['ignore','pipe','pipe'], maxBuffer: 64*1024*1024 });
     appendFileSync(join(root,'build-details.log'), `\n${bin} ${args.join(' ')}\n${result.stdout || ''}\n${result.stderr || ''}\n`);
     if (result.error || result.status !== 0) throw new Error(`${bin} operation failed (${result.error?.code ?? result.status}). See build-details.log in the setup folder for the original diagnostic.`);
     if (!capture) console.log(`  ${bin} ${args[0]}: complete`);

@@ -28,11 +28,11 @@ function redraw() {
 }
 export default definePlugin({
     name: "NexusDeleteForMe",
-    description: "Hide another user's message on this client, including after restarting Discord.",
+    description: "Hide any message, including your own, on this client, including after restarting Discord.",
     authors: [{ name: "NexusCord contributors", id: 0n }],
     tags: ["Chat", "Privacy"],
     enabledByDefault: false,
-    requiresRestart: false,
+    requiresRestart: true,
     settings,
     start() {
         sheet = document.createElement("style");
@@ -49,13 +49,13 @@ export default definePlugin({
     contextMenus: {
         message(children, { message }) {
             const me = account();
-            if (!sheet || !valid(me) || !valid(message?.id) || !valid(message.author?.id) || message.author.id === me || ids().includes(message.id)) return;
+            if (!sheet || !valid(me) || !valid(message?.id) || !valid(message.author?.id) || ids().includes(message.id)) return;
             children.push(React.createElement(Menu.MenuItem, {
                 id: "nexus-delete-for-me",
                 label: "Delete for Me",
                 color: "danger",
                 action: () => {
-                    if (!sheet || account() !== me || !window.confirm("Delete this message for you only? It will stay hidden after restarting Discord.")) return;
+                    if (!sheet || account() !== me) return;
                     const saved = all();
                     saved[me] = [...new Set([...ids(), message.id])];
                     settings.store.hiddenIds = JSON.stringify(saved);

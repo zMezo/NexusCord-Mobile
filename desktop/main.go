@@ -50,6 +50,7 @@ func run(root, action string) error {
 	}
 	c := exec.Command(node, filepath.Join(root, "scripts", "build.mjs"), action)
 	c.Dir = root
+	if action == "import-prebuilt" || action == "install-update" { hideCommand(c) }
 	c.Stdin = os.Stdin
 	c.Stdout = os.Stdout
 	c.Stderr = os.Stderr
@@ -57,13 +58,23 @@ func run(root, action string) error {
 }
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--update-on-exit" {
-		if err := installUpdate(); err != nil {
+		if local := os.Getenv("LOCALAPPDATA"); local != "" {
+            logDir := filepath.Join(local, "NexusCordBuild", "v7")
+            if os.MkdirAll(logDir, 0700) == nil {
+                if log, err := os.OpenFile(filepath.Join(logDir, "auto-update.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600); err == nil {
+                    defer log.Close(); os.Stdout = log; os.Stderr = log
+                }
+            }
+        }
+        fmt.Fprintln(os.Stdout, "Automatic NexusCord update started:", time.Now())
+        if err := installUpdate(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+		fmt.Fprintln(os.Stdout, "Automatic update completed:", time.Now())
 		return
 	}
-	fmt.Println("============================================================\n  NEXUSCORD v8.8.4\n============================================================\n\n  1. Install / Update NexusCord\n  2. Repair NexusCord\n  3. Uninstall NexusCord\n  4. Exit")
+	fmt.Println("============================================================\n  NEXUSCORD v8.8.5\n============================================================\n\n  1. Install / Update NexusCord\n  2. Repair NexusCord\n  3. Uninstall NexusCord\n  4. Exit")
 	fmt.Print("\nChoose: ")
 	var choice string
 	fmt.Scanln(&choice)
@@ -100,7 +111,7 @@ func main() {
 	fmt.Fprintln(f, os.Getpid())
 	f.Close()
 	extendPath()
-	if _, embedded := files.ReadFile("kit/prebuilt-8.8.4/manifest.json"); embedded == nil && choice != "3" {
+	if _, embedded := files.ReadFile("kit/prebuilt-8.8.5/manifest.json"); embedded == nil && choice != "3" {
 		if e = unpack(root); e == nil {
 			e = run(root, "import-prebuilt")
 			if e == nil {
@@ -124,7 +135,7 @@ func main() {
 func pause() { fmt.Print("Press Enter to close..."); bufio.NewReader(os.Stdin).ReadString('\n') }
 
 func installUpdate() error {
-	if _, err := files.ReadFile("kit/prebuilt-8.8.4/manifest.json"); err != nil {
+	if _, err := files.ReadFile("kit/prebuilt-8.8.5/manifest.json"); err != nil {
 		return fmt.Errorf("Automatic updates require an embedded publisher build: %w", err)
 	}
 	local := os.Getenv("LOCALAPPDATA")
@@ -150,8 +161,10 @@ func installUpdate() error {
 	if err := run(root, "import-prebuilt"); err != nil {
 		return err
 	}
-	for i := 0; i < 30; i++ {
-		out, err := exec.Command("tasklist.exe", "/FO", "CSV", "/NH").Output()
+	for i := 0; i < 60; i++ {
+		cmd := exec.Command("tasklist.exe", "/FO", "CSV", "/NH")
+		hideCommand(cmd)
+		out, err := cmd.Output()
 		if err != nil {
 			return err
 		}
@@ -160,5 +173,5 @@ func installUpdate() error {
 		}
 		time.Sleep(time.Second)
 	}
-	return fmt.Errorf("Discord must exit before installing the update")
+	return fmt.Errorf("Discord was reopened or remained running. Fully exit Discord and retry the update")
 }
