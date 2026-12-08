@@ -53,6 +53,10 @@ export function apply(root,releaseRepo){
  for(const f of ['api.ts','common.ts'])if(!fs.existsSync(path.join(plugins,f))&&!fs.existsSync(path.join(plugins,f+'x')))throw Error('Mobile plugin API not found: '+f);
  const target=path.join(plugins,'nexusTeam');if(fs.existsSync(target))throw Error('Plugin already exists; use fresh source');
  fs.cpSync(path.join(here,'overlay','nexusTeam'),target,{recursive:true});
+ for(const name of ['nexusDeleteForMe','nexusBetterIgnore']) {
+  const dest=path.join(plugins,name); if(fs.existsSync(dest))throw Error('Plugin already exists: '+name);
+  fs.cpSync(path.join(here,'overlay',name),dest,{recursive:true});
+ }
  const report=[];
  function edit(rel,fn){const p=path.join(root,rel);const old=fs.readFileSync(p,'utf8'),next=fn(old);if(next!==old){fs.writeFileSync(p,next);report.push(rel);}}
  // The wire names and package IDs are shared by installer, loader and bundle. Keep namespaces, class names,

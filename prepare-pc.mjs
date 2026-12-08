@@ -3,7 +3,7 @@ import {writeFileSync,readFileSync,mkdirSync,cpSync} from 'node:fs';
 import {join} from 'node:path';
 import {selectedBuild} from './desktop/kit/scripts/cache.mjs';
 import {verifyDist} from './desktop/kit/scripts/nexus-install.mjs';
-const root='desktop/kit', version='8.8.1';
+const root='desktop/kit', version='8.8.4';
 if(process.argv[2]==='trust'){
  const key=createPrivateKey(process.env.NEXUS_UPDATE_KEY);if(key.asymmetricKeyType!=='ec'||key.asymmetricKeyDetails.namedCurve!=='prime256v1')throw Error('Expected P-256 signing key');
  const publicKey=createPublicKey(key).export({type:'spki',format:'der'}).toString('base64');
