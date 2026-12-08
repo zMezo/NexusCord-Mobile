@@ -1,15 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { app, ipcMain } from "electron";
 import { spawn } from "node:child_process";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, rm, mkdir, appendFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readRelease, newer, verifyExe, MAX_EXE } from "./NexusUpdateVerify";
 import { updateTrust } from "./NexusUpdateTrust";
-const CURRENT="8.8.5";
+const CURRENT="8.8.6";
 const base=`https://raw.githubusercontent.com/${updateTrust.repo}/main/release/`;
 let pending:Promise<string>|undefined;
 let staged:string|undefined;
 let quitting=false;
+let waitingForQuit=false;
+let allowQuit=false;
+let status="Automatic update check pending.";
+function report(message:string){
+ status=message;
+ console.info("[NexusCord updater]",message);
+ const local=process.env.LOCALAPPDATA;
+ if(local){
+  const dir=join(local,"NexusCordBuild","v7");
+  void mkdir(dir,{recursive:true}).then(()=>appendFile(join(dir,"auto-check.log"),new Date().toISOString()+" "+message+"\n")).catch(()=>{});
+ }
+}
 async function bytes(name:string,max:number){
  const r=await fetch(base+name,{redirect:"error",signal:AbortSignal.timeout(90000),cache:"no-store"});
  if(!r.ok||!r.body)throw Error(`Update server returned ${r.status}`);
@@ -22,7 +34,8 @@ async function release(){if(!updateTrust.publicKey)throw Error("This setup has n
 async function stageUpdate(){
  if(staged)return "Verified update downloaded. Fully exit Discord to install automatically.";
  const m=await release();
- if(!newer(m.version,CURRENT))return "Already up to date.";
+ if(!newer(m.version,CURRENT)){report("Already up to date.");return status;}
+ report("Downloading verified update "+m.version+"…");
  const data=await bytes(m.file,Math.min(MAX_EXE,m.size));verifyExe(data,m);
  const dir=await mkdtemp(join(app.getPath("temp"),"NexusCord-update-"));
  try{
@@ -30,27 +43,40 @@ async function stageUpdate(){
   await writeFile(exe,data,{flag:"wx",mode:0o700});
   if(quitting)throw Error("Discord is exiting.");
   staged=exe;
-  return "Verified update downloaded. Fully exit Discord to install automatically.";
+  report("Verified update "+m.version+" downloaded. Fully exit Discord to install automatically.");
+  return status;
  }catch(error){await rm(dir,{recursive:true,force:true});throw error;}
 }
 function queueUpdate(){
- return pending??=stageUpdate().finally(()=>{pending=undefined;});
+ return pending??=stageUpdate().catch(error=>{report("Update failed: "+(error instanceof Error?error.message:String(error)));throw error;}).finally(()=>{pending=undefined;});
 }
 if(process.platform==="win32"){
- ipcMain.handle("nexus:update:check",async event=>{authorize(event);const m=await release();return {current:CURRENT,latest:m.version,available:newer(m.version,CURRENT),notes:m.notes};});
+ ipcMain.handle("nexus:update:check",async event=>{authorize(event);const m=await release();return {current:CURRENT,latest:m.version,available:newer(m.version,CURRENT),notes:m.notes,status,staged:!!staged};});
  ipcMain.handle("nexus:update:install",event=>{authorize(event);return queueUpdate();});
  if(updateTrust.publicKey)void app.whenReady().then(()=>{
-  const check=()=>{if(!quitting&&!staged)void queueUpdate().catch(error=>console.warn("[NexusCord] Update check failed:",error));};
-  check();
-  const timer=setInterval(check,30*60*1000);
-  timer.unref();
-  app.once("will-quit",()=>clearInterval(timer));
+  if(!quitting)void queueUpdate().catch(()=>{});
+ });
+ // No periodic polling. If the user quits during an existing download, give
+ // it a short chance to finish; never start another check just because of quit.
+ app.on("before-quit",event=>{
+  if(allowQuit||staged)return;
+  if(waitingForQuit){event.preventDefault();return;}
+  if(!pending)return;
+  event.preventDefault();
+  waitingForQuit=true;
+  let deadline:ReturnType<typeof setTimeout>|undefined;
+  void Promise.race([pending.catch(()=>{}),new Promise<void>(resolve=>{deadline=setTimeout(resolve,20000);})]).finally(()=>{
+   if(deadline!==undefined)clearTimeout(deadline);
+   waitingForQuit=false;
+   allowQuit=true;
+   app.quit();
+  });
  });
  app.on("will-quit",()=>{
   quitting=true;
   if(!staged)return;
   const installer=spawn(staged,["--update-on-exit"],{detached:true,stdio:"ignore",windowsHide:true});
-  installer.on("error",error=>console.warn("[NexusCord] Could not start the updater:",error));
+  installer.on("error",error=>report("Could not start the updater: "+error.message));
   installer.unref();
   staged=undefined;
  });
