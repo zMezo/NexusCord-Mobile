@@ -19,7 +19,7 @@ export default definePlugin({
     authors: [{ name: "NexusCord contributors", id: 0n }],
     tags: ["Friends", "Privacy"],
     enabledByDefault: false,
-    requiresRestart: false,
+    requiresRestart: true,
     start() {
         sheet = document.createElement("style");
         sheet.dataset.nexus = "better-ignore";

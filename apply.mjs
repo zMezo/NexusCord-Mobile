@@ -42,6 +42,14 @@ export function patchSigner(s){
  s=s.slice(0,start)+'const PUBLISHED = /^(nexuscord\\.min\\.js|NexusCord-(Mobile|Loader)\\.apk)$/'+s.slice(end);
  return wireNames(s);
 }
+export function patchPrivacyRestart(s){
+ const ids='const nexusRestartOnly = new Set(["endcord.nexus-delete-for-me", "endcord.nexus-better-ignore"]);\n';
+ const notice='function nexusPrivacyRestartNotice() { void Promise.all([import("@lib/ui/toasts"), import("@lib/api/assets")]).then(([{showToast},{findAssetId}])=>showToast("Restart Discord to apply this NexusCord plugin change.",findAssetId("InfoIcon"))).catch(()=>{}); }\n';
+ s=required(s,'export async function enablePlugin(id: string, start: boolean) {',ids+notice+'export async function enablePlugin(id: string, start: boolean) {','mobile enable hook');
+ s=required(s,'    if (start) await startPlugin(id);\n    pluginSettings[id]!.enabled = true;','    if (nexusRestartOnly.has(id)) { pluginSettings[id]!.enabled = true; nexusPrivacyRestartNotice(); return; }\n    if (start) await startPlugin(id);\n    pluginSettings[id]!.enabled = true;','mobile defer enable');
+ s=required(s,'    pluginInstances.has(id) && stopPlugin(id);\n    pluginSettings[id]!.enabled = false;','    if (nexusRestartOnly.has(id)) { pluginSettings[id]!.enabled = false; nexusPrivacyRestartNotice(); return; }\n    pluginInstances.has(id) && stopPlugin(id);\n    pluginSettings[id]!.enabled = false;','mobile defer disable');
+ return s;
+}
 function trackedText(root,dirs){
  const result=[];
  function walk(dir){for(const e of fs.readdirSync(dir,{withFileTypes:true})){const p=path.join(dir,e.name);if(e.isDirectory()){if(!['.git','node_modules','build','dist','.gradle'].includes(e.name))walk(p);}else if(e.isFile()&&/\.(?:kt|java|kts|xml|mjs|js|tsx?|json|pro|properties|aidl)$/.test(e.name))result.push(p);}}
@@ -78,6 +86,7 @@ export function apply(root,releaseRepo){
  }
  edit('android/loader/app/src/main/AndroidManifest.xml',s=>s.replace('Endcord for the current Discord Android app: loads the Endcord bundle and its plugins into Discord. Based on Revenge.','NexusCord for the current Discord Android app: loads the NexusCord bundle and its plugins into Discord. Based on Revenge.'));
  edit('bundle/src/core/i18n/index.ts',patchI18n);
+ edit('bundle/src/lib/addons/plugins/index.ts',patchPrivacyRestart);
  edit('bundle/src/lib/ui/settings/patches/tabs.tsx',patchTabs);
  edit('bundle/scripts/sign-release.mjs',patchSigner);
  // Build produces endcord.js by default, which is also the base for the minified output.

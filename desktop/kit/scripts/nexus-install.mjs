@@ -18,7 +18,7 @@ export function verifyDist(dist, expectedRelease) {
     if (!expectedRelease) return /(?:Custom )?control center \/ v(?:7|8)(?:\b|\.)/i.test(text);
     return Array.from(text.matchAll(/control center \/ v(\d+(?:\.\d+)+)/gi)).some(m=>m[1]===expectedRelease);
   };
-  const checkCore = ['8.8.1','8.8.4'].includes(expectedRelease);
+  const checkCore = ['8.8.1','8.8.4','8.8.5'].includes(expectedRelease);
   const markers = ['1516829061727649953','1050356793219493968','588018851812212779','nexus-owner-identity','nexus-owner-popout','nexusAccountPopout','nexus-team-person'];
   const remaining = new Set(checkCore ? markers : []);
   const collect = text => { for (const marker of remaining) if(text.includes(marker))remaining.delete(marker); };
@@ -59,7 +59,7 @@ async function ask(q){const r=createInterface({input:process.stdin,output:proces
 export async function nexusInstall(dist,uninstall=false,automatic=false){
   if(process.platform!=='win32'||!process.env.LOCALAPPDATA||!process.env.APPDATA)throw Error('Windows desktop only.');
   assertClosed(); const plans=scanWindows(process.env.LOCALAPPDATA);
-  console.log('\nNexusCord Installer v8.8.4\n');
+  console.log('\nNexusCord Installer v8.8.5\n');
   if(uninstall){const own=plans.filter(p=>p.channel==='Discord'&&p.mods.includes('NexusCord')&&!p.warning&&p.mods.every(m=>m==='NexusCord'));if(!own.length)throw Error('No recognized NexusCord injection in Discord Stable.');if(!/^y(es)?$/i.test(await ask('Remove NexusCord from Discord Stable? [y/N] ')))return;assertClosed();detach(own);console.log('NexusCord removed. Settings retained.');return;}
   verifyDist(dist);
   const target=newestStable(plans);
@@ -76,6 +76,7 @@ export async function nexusInstall(dist,uninstall=false,automatic=false){
   const data=path.join(home,'data');fs.mkdirSync(data,{recursive:true});safeDir(data);
   // Copy the entire dist, including lazy plugin chunks and locale assets.
   const runtime=runtimeFor(home,dist,verifyDist);
+  assertClosed();
   let journal=[];const undo=[];
   try{journal=detach(selected.filter(p=>p.mods.length));for(const p of selected){undo.push(installLoader(p.resources,runtime,data));console.log('Installed NexusCord: '+p.channel+' '+p.version);}}
   catch(e){const errors=[];for(const fn of undo.reverse())try{fn();}catch(err){errors.push(err.message);}for(const m of journal.reverse())try{if(exists(m.from))throw Error('Rollback destination occupied: '+m.from);fs.renameSync(m.to,m.from);}catch(err){errors.push(err.message);}throw Error(e.message+(errors.length?'\nRollback incomplete: '+errors.join('; '):'\nChanges rolled back.'));}
