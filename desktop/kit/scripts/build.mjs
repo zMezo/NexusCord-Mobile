@@ -16,7 +16,7 @@ const work = join(root, 'upstream');
 const src = join(work, 'Endcord');
 const win = process.platform === 'win32';
 const action = process.argv[2] ?? 'build';
-const RELEASE = '8.8.1';
+const RELEASE = '8.8.4';
 const verifyRelease = dir => verifyDist(dir, RELEASE);
 function run(bin, args, cwd = root, capture = false) {
     const result = spawnSync(bin, args, { cwd, shell: win && bin === 'pnpm', encoding: 'utf8', stdio: ['ignore','pipe','pipe'], maxBuffer: 64*1024*1024 });
@@ -61,7 +61,7 @@ function build(update=false) {
     const local = join(root,'plugins'), target = join(src,'src','userplugins');
     mkdirSync(target,{recursive:true});
     const own = names(local), built = names(join(src,'src','plugins'));
-    if (own.size !== 25) throw new Error('Custom plugin pack incomplete.');
+    if (own.size !== 27) throw new Error('Custom plugin pack incomplete.');
     for (const [key,name] of own) if (built.has(key)) throw new Error(`Upstream plugin name collision: ${name}`);
     for (const entry of readdirSync(local,{withFileTypes:true})) {
         if (!entry.isDirectory()) continue;

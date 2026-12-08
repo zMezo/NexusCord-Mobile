@@ -1,0 +1,57 @@
+name: NexusCord privacy plugin checks
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install -g pnpm typescript@5.8.3
+      - name: Run desktop tests
+        run: |
+          export NODE_PATH=$(npm root -g)
+          TYPESCRIPT_PATH=typescript node --test desktop/kit/tests/*.test.mjs
+          TYPESCRIPT_PATH=typescript node desktop/kit/tests/smoke.cjs
+      - name: Build desktop runtime without publishing
+        run: node desktop/kit/scripts/build.mjs update
+  web-full:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install -g pnpm@11.9.0
+      - run: node web-full/Build-Web.mjs
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test mobile overlay
+        run: node --test branding.test.mjs
+      - name: Compile signed-update-compatible bundle without signing or publishing
+        run: |
+          set -euo pipefail
+          REV=$(cat release/upstream-revision.txt)
+          [[ "$REV" =~ ^[a-f0-9]{40}$ ]]
+          git init mobile
+          git -C mobile remote add origin https://github.com/Endcord/endcord-mobile.git
+          git -C mobile fetch --depth 1 origin "$REV"
+          git -C mobile checkout --detach FETCH_HEAD
+          node apply.mjs mobile zMezo/NexusCord-Mobile
+          cp release/mobile-update-key.txt mobile/bundle/release-key.pub
+          cd mobile/bundle
+          bun install --frozen-lockfile
+          bun run build --build-minify
+          test -s dist/nexuscord.min.js

@@ -63,7 +63,7 @@ func main() {
 		}
 		return
 	}
-	fmt.Println("============================================================\n  NEXUSCORD v8.8.1\n============================================================\n\n  1. Install / Update NexusCord\n  2. Repair NexusCord\n  3. Uninstall NexusCord\n  4. Exit")
+	fmt.Println("============================================================\n  NEXUSCORD v8.8.4\n============================================================\n\n  1. Install / Update NexusCord\n  2. Repair NexusCord\n  3. Uninstall NexusCord\n  4. Exit")
 	fmt.Print("\nChoose: ")
 	var choice string
 	fmt.Scanln(&choice)
@@ -100,7 +100,7 @@ func main() {
 	fmt.Fprintln(f, os.Getpid())
 	f.Close()
 	extendPath()
-	if _, embedded := files.ReadFile("kit/prebuilt-8.8.1/manifest.json"); embedded == nil && choice != "3" {
+	if _, embedded := files.ReadFile("kit/prebuilt-8.8.4/manifest.json"); embedded == nil && choice != "3" {
 		if e = unpack(root); e == nil {
 			e = run(root, "import-prebuilt")
 			if e == nil {
@@ -124,7 +124,7 @@ func main() {
 func pause() { fmt.Print("Press Enter to close..."); bufio.NewReader(os.Stdin).ReadString('\n') }
 
 func installUpdate() error {
-	if _, err := files.ReadFile("kit/prebuilt-8.8.1/manifest.json"); err != nil {
+	if _, err := files.ReadFile("kit/prebuilt-8.8.4/manifest.json"); err != nil {
 		return fmt.Errorf("Automatic updates require an embedded publisher build: %w", err)
 	}
 	local := os.Getenv("LOCALAPPDATA")
