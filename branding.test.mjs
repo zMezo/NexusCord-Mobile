@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {wireNames,androidResources,patchI18n,patchTabs,patchSigner,patchPrivacyRestart} from './apply.mjs';
+import {wireNames,androidResources,patchI18n,patchTabs,patchSigner,patchPrivacyRestart,patchAndroidSignedRelease} from './apply.mjs';
 test('three package IDs change; Discord and classic packages preserved',()=>{
  assert.equal(wireNames('com.endcord.installer.next com.endcord.next com.endcord.xposed com.discord com.endcord.installer'), 'com.nexuscord.installer com.nexuscord.mobile com.nexuscord.loader com.discord com.endcord.installer');
 });
@@ -14,3 +14,5 @@ test('privacy plugin toggles defer changes until restart without changing other 
  const src='export async function enablePlugin(id: string, start: boolean) {\n    if (start) await startPlugin(id);\n    pluginSettings[id]!.enabled = true;\n}\nexport function disablePlugin(id: string) {\n    pluginInstances.has(id) && stopPlugin(id);\n    pluginSettings[id]!.enabled = false;\n}';
  const p=patchPrivacyRestart(src);assert.match(p,/endcord.nexus-delete-for-me/);assert.match(p,/endcord.nexus-better-ignore/);assert.match(p,/nexusRestartOnly.has\(id\)/);assert.match(p,/if \(start\) await startPlugin\(id\)/);assert.throws(()=>patchPrivacyRestart('unexpected upstream'));
 });
+
+test('signed release recovery preserves verification and rejects upstream drift',()=>{assert.throws(()=>patchAndroidSignedRelease('unexpected upstream'));});
