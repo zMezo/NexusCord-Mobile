@@ -16,7 +16,7 @@ const work = join(root, 'upstream');
 const src = join(work, 'Endcord');
 const win = process.platform === 'win32';
 const action = process.argv[2] ?? 'build';
-const RELEASE = '8.8.0';
+const RELEASE = '8.8.1';
 const verifyRelease = dir => verifyDist(dir, RELEASE);
 function run(bin, args, cwd = root, capture = false) {
     const result = spawnSync(bin, args, { cwd, shell: win && bin === 'pnpm', encoding: 'utf8', stdio: ['ignore','pipe','pipe'], maxBuffer: 64*1024*1024 });
@@ -114,10 +114,10 @@ try {
     } else if (action === 'build' || action === 'update') build(action==='update');
     else if(action==='doctor') { console.log('Node, Git and pnpm available.'); try { const b=selectedBuild(root,false,verifyDist); console.log('Verified cache: '+b.id.slice(0,12)+' / '+b.meta.commit); } catch(e) {console.log('Cache: '+e.message);} await prepareReplacement({scanOnly:true}); }
     else if (action === 'audit') audit();
-    else if (action === 'install' || action === 'rollback') {
+    else if (action === 'install' || action === 'rollback' || action === 'install-update') {
         const b=selectedBuild(root,action==='rollback',verifyDist);
         console.log('Installing verified build '+b.id.slice(0,12)+' ('+b.meta.commit+')');
-        await nexusInstall(b.dist);
+        await nexusInstall(b.dist,false,action==='install-update');
     } else if (action === 'backup-settings' || action === 'restore-settings' || action === 'eco-on' || action === 'eco-off') {
         if(!win||!process.env.APPDATA)throw Error('Windows only.');
         const home=join(process.env.APPDATA,'NexusCord'), data=join(home,'data'), base=join(home,'backups');

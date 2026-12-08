@@ -333,11 +333,15 @@ func main() {
 		return
 	}
 	root := filepath.Join(local, "NexusCord-Web-Full")
+	optOut := filepath.Join(root, "disable-sign-in-updates")
 	if err := os.MkdirAll(root, 0700); err != nil {
 		fmt.Println(err)
 		return
 	}
 	if len(os.Args) == 2 && os.Args[1] == "--auto" {
+		if _, err := os.Stat(optOut); !os.IsNotExist(err) {
+			return
+		}
 		if err := update(root, true); err != nil {
 			fmt.Println("Update skipped:", err)
 		}
@@ -355,15 +359,31 @@ func main() {
 		switch strings.TrimSpace(s) {
 		case "1":
 			e = update(root, false)
+			if e == nil {
+				if _, e = os.Stat(optOut); os.IsNotExist(e) {
+					e = startup(root, true)
+					if e == nil {
+						fmt.Println("Automatic updates enabled at Windows sign-in.")
+					}
+				}
+			}
 		case "2":
 			if _, e = readManifest(filepath.Join(root, "Extension")); e == nil {
 				e = startup(root, true)
 			}
 			if e == nil {
+				if err := os.Remove(optOut); err != nil && !os.IsNotExist(err) {
+					e = err
+				}
+			}
+			if e == nil {
 				fmt.Println("Sign-in checks enabled. Browser reload may still be needed.")
 			}
 		case "3":
-			e = startup(root, false)
+			e = os.WriteFile(optOut, nil, 0600)
+			if e == nil {
+				e = startup(root, false)
+			}
 			if e == nil {
 				fmt.Println("Sign-in checks disabled.")
 			}

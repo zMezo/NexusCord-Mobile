@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 //go:embed all:kit
@@ -55,7 +56,14 @@ func run(root, action string) error {
 	return c.Run()
 }
 func main() {
-	fmt.Println("============================================================\n  NEXUSCORD v8.8.0\n============================================================\n\n  1. Install / Update NexusCord\n  2. Repair NexusCord\n  3. Uninstall NexusCord\n  4. Exit")
+	if len(os.Args) == 2 && os.Args[1] == "--update-on-exit" {
+		if err := installUpdate(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	fmt.Println("============================================================\n  NEXUSCORD v8.8.1\n============================================================\n\n  1. Install / Update NexusCord\n  2. Repair NexusCord\n  3. Uninstall NexusCord\n  4. Exit")
 	fmt.Print("\nChoose: ")
 	var choice string
 	fmt.Scanln(&choice)
@@ -92,7 +100,7 @@ func main() {
 	fmt.Fprintln(f, os.Getpid())
 	f.Close()
 	extendPath()
-	if _, embedded := files.ReadFile("kit/prebuilt-8.8.0/manifest.json"); embedded == nil && choice != "3" {
+	if _, embedded := files.ReadFile("kit/prebuilt-8.8.1/manifest.json"); embedded == nil && choice != "3" {
 		if e = unpack(root); e == nil {
 			e = run(root, "import-prebuilt")
 			if e == nil {
@@ -114,3 +122,43 @@ func main() {
 	pause()
 }
 func pause() { fmt.Print("Press Enter to close..."); bufio.NewReader(os.Stdin).ReadString('\n') }
+
+func installUpdate() error {
+	if _, err := files.ReadFile("kit/prebuilt-8.8.1/manifest.json"); err != nil {
+		return fmt.Errorf("Automatic updates require an embedded publisher build: %w", err)
+	}
+	local := os.Getenv("LOCALAPPDATA")
+	if local == "" {
+		return fmt.Errorf("LOCALAPPDATA is missing")
+	}
+	root := filepath.Join(local, "NexusCordBuild", "v7")
+	if err := os.MkdirAll(root, 0700); err != nil {
+		return err
+	}
+	lock := filepath.Join(root, "setup.lock")
+	f, err := os.OpenFile(lock, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(f, os.Getpid())
+	f.Close()
+	defer os.Remove(lock)
+	extendPath()
+	if err := unpack(root); err != nil {
+		return err
+	}
+	if err := run(root, "import-prebuilt"); err != nil {
+		return err
+	}
+	for i := 0; i < 30; i++ {
+		out, err := exec.Command("tasklist.exe", "/FO", "CSV", "/NH").Output()
+		if err != nil {
+			return err
+		}
+		if !strings.Contains(strings.ToLower(string(out)), `"discord.exe"`) {
+			return run(root, "install-update")
+		}
+		time.Sleep(time.Second)
+	}
+	return fmt.Errorf("Discord must exit before installing the update")
+}

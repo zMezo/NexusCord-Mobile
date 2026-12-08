@@ -18,7 +18,7 @@ export function verifyDist(dist, expectedRelease) {
     if (!expectedRelease) return /(?:Custom )?control center \/ v(?:7|8)(?:\b|\.)/i.test(text);
     return Array.from(text.matchAll(/control center \/ v(\d+(?:\.\d+)+)/gi)).some(m=>m[1]===expectedRelease);
   };
-  const checkCore = expectedRelease === '8.8.0';
+  const checkCore = expectedRelease === '8.8.1';
   const markers = ['1516829061727649953','1050356793219493968','588018851812212779','nexus-owner-identity','nexus-owner-popout','nexusAccountPopout','nexus-team-person'];
   const remaining = new Set(checkCore ? markers : []);
   const collect = text => { for (const marker of remaining) if(text.includes(marker))remaining.delete(marker); };
@@ -34,7 +34,7 @@ export function verifyDist(dist, expectedRelease) {
   if(!branded)missing.push('NexusCord settings label');
   if(remaining.size)missing.push('core owner identity renderer / team: '+[...remaining].join(', '));
   if(checkCore){const css=fs.readFileSync(path.join(dist,'renderer.css'),'utf8');if(!css.includes('nexus-owner-identity')||!css.includes('sidebarList_')||!css.includes('guilds_'))missing.push('core navigation stylesheet');}
-  if(expectedRelease==='8.8.0' && (!fs.readFileSync(path.join(dist,'patcher.js'),'utf8').includes('nexus:update:install') || !fs.readFileSync(path.join(dist,'preload.js'),'utf8').includes('NexusUpdates')))missing.push('signed update bridge');
+  if(checkCore && (!fs.readFileSync(path.join(dist,'patcher.js'),'utf8').includes('nexus:update:install') || !fs.readFileSync(path.join(dist,'preload.js'),'utf8').includes('NexusUpdates')))missing.push('signed update bridge');
   if(!dashboard)missing.push('NexusCord dashboard marker'+(expectedRelease?' for v'+expectedRelease:''));
   if(!/Updater Disabled:\s*true/.test(js))missing.push('updater-disabled marker');
   if(missing.length)throw Error('Build verification failed: '+missing.join(', ')+'. Rebuild with option 1.');
@@ -56,10 +56,10 @@ export function installLoader(resources, runtime, data){
 }
 export function newestStable(plans){return plans.filter(p=>p.channel==='Discord').sort((a,b)=>{const x=a.version.slice(4).split('.').map(Number),y=b.version.slice(4).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(y[i]||0)-(x[i]||0);if(d)return d;}return 0;})[0];}
 async function ask(q){const r=createInterface({input:process.stdin,output:process.stdout});try{return (await r.question(q)).trim();}finally{r.close();}}
-export async function nexusInstall(dist,uninstall=false){
+export async function nexusInstall(dist,uninstall=false,automatic=false){
   if(process.platform!=='win32'||!process.env.LOCALAPPDATA||!process.env.APPDATA)throw Error('Windows desktop only.');
   assertClosed(); const plans=scanWindows(process.env.LOCALAPPDATA);
-  console.log('\nNexusCord Installer v8.8.0\n');
+  console.log('\nNexusCord Installer v8.8.1\n');
   if(uninstall){const own=plans.filter(p=>p.channel==='Discord'&&p.mods.includes('NexusCord')&&!p.warning&&p.mods.every(m=>m==='NexusCord'));if(!own.length)throw Error('No recognized NexusCord injection in Discord Stable.');if(!/^y(es)?$/i.test(await ask('Remove NexusCord from Discord Stable? [y/N] ')))return;assertClosed();detach(own);console.log('NexusCord removed. Settings retained.');return;}
   verifyDist(dist);
   const target=newestStable(plans);
@@ -68,7 +68,9 @@ export async function nexusInstall(dist,uninstall=false){
   const selected=[target];
   console.log('Discord Stable '+target.version+': '+(target.mods.length ? (target.mods.every(m=>m==='NexusCord')?'NexusCord installed':'existing client mod detected'):'clean'));
   console.log('Installing to Discord Stable only.');
-  if(!/^y(es)?$/i.test(await ask('Install NexusCord? [y/N] ')))return;
+  if(automatic){
+    if(!target.mods.length||!target.mods.every(m=>m==='NexusCord'))throw Error('Automatic updates require an existing NexusCord-only installation.');
+  }else if(!/^y(es)?$/i.test(await ask('Install NexusCord? [y/N] ')))return;
   assertClosed();
   const home=path.join(process.env.APPDATA,'NexusCord');fs.mkdirSync(home,{recursive:true});safeDir(home);
   const data=path.join(home,'data');fs.mkdirSync(data,{recursive:true});safeDir(data);
