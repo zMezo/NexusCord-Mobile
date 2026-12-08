@@ -50,6 +50,46 @@ export function patchPrivacyRestart(s){
  s=required(s,'    pluginInstances.has(id) && stopPlugin(id);\n    pluginSettings[id]!.enabled = false;','    if (nexusRestartOnly.has(id)) { pluginSettings[id]!.enabled = false; nexusPrivacyRestartNotice(); return; }\n    pluginInstances.has(id) && stopPlugin(id);\n    pluginSettings[id]!.enabled = false;','mobile defer disable');
  return s;
 }
+export function patchAndroidSignedRelease(s){
+ s=required(s,'import kotlinx.serialization.json.Json','import kotlinx.serialization.json.Json\nimport kotlinx.serialization.json.jsonObject\nimport kotlinx.serialization.json.jsonPrimitive\nimport kotlinx.coroutines.CancellationException\nimport kotlinx.coroutines.delay','signed release imports');
+ s=required(s,'fun parse(manifest: ByteArray, signature: ByteArray): SignedRelease? = runCatching {','private fun parseChecked(manifest: ByteArray, signature: ByteArray): SignedRelease {','signed release checked parser');
+ s=required(s,'if (!valid) return null','if (!valid) throw SecurityException("ECDSA verification failed: manifest " + manifest.size + " bytes, signature " + signature.size + " bytes")','signed release verification');
+ s=required(s,'if (parsed.format != FORMAT) return null\n            SignedRelease(parsed.sequence, parsed.files)\n        }.getOrNull()','if (parsed.format != FORMAT) throw SecurityException("Unsupported signed release format")\n            return SignedRelease(parsed.sequence, parsed.files)\n        }\n\n        fun parse(manifest: ByteArray, signature: ByteArray): SignedRelease? = runCatching { parseChecked(manifest, signature) }.getOrNull()','signed release parse result');
+ const start=s.indexOf("            val folder = fileUrl.substringBeforeLast('/')");
+ const end=s.indexOf('\n        }\n',start);
+ if(start<0||end<0)throw Error('Upstream changed: signed release fetch');
+ const body=[
+ "            val folder = fileUrl.substringBeforeLast('/')",
+ '            var last: Exception? = null',
+ '            for (attempt in 0..2) {',
+ '                try {',
+ '                    val source = if (attempt == 0) folder else {',
+ '                        val repo = Regex("^https://raw\\\\.githubusercontent\\\\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/main/release$").matchEntire(folder)?.groupValues?.get(1)',
+ '                        if (repo == null) folder else {',
+ '                            val ref = http.download("https://api.github.com/repos/$repo/commits/main", System.nanoTime().toString())',
+ '                                ?: throw SecurityException("Could not resolve a consistent GitHub release revision")',
+ '                            val sha = json.parseToJsonElement(ref.decodeToString()).jsonObject["sha"]?.jsonPrimitive?.content',
+ '                            if (sha == null || !Regex("^[a-f0-9]{40}$").matches(sha)) throw SecurityException("Invalid GitHub revision")',
+ '                            "https://raw.githubusercontent.com/$repo/$sha/release"',
+ '                        }',
+ '                    }',
+ '                    val nonce = System.nanoTime().toString()',
+ '                    val manifest = http.download("$source/$MANIFEST", nonce) ?: throw SecurityException("Signed manifest unavailable")',
+ '                    val signature = http.download("$source/$SIGNATURE", nonce) ?: throw SecurityException("Release signature unavailable")',
+ '                    val release = parseChecked(manifest, signature)',
+ '                    if (release.sequence < acceptedSequence) throw SecurityException("The release is older than one already installed")',
+ '                    return release',
+ '                } catch (e: CancellationException) { throw e }',
+ '                catch (e: Exception) { last = e; if (attempt < 2) delay(500L * (attempt + 1)) }',
+ '            }',
+ '            throw SecurityException("NexusCord signed release verification failed after 3 attempts: " + last?.message, last)'
+ ].join('\n');
+ s=s.slice(0,start)+body+s.slice(end);
+ s=required(s,'private suspend fun HttpClient.download(url: String): ByteArray? =','private suspend fun HttpClient.download(url: String, nonce: String): ByteArray? =','signed release download nonce');
+ s=required(s,'parameter("t", System.currentTimeMillis() / 60_000)','parameter("t", nonce)','signed release cache bust');
+ return s;
+}
+
 function trackedText(root,dirs){
  const result=[];
  function walk(dir){for(const e of fs.readdirSync(dir,{withFileTypes:true})){const p=path.join(dir,e.name);if(e.isDirectory()){if(!['.git','node_modules','build','dist','.gradle'].includes(e.name))walk(p);}else if(e.isFile()&&/\.(?:kt|java|kts|xml|mjs|js|tsx?|json|pro|properties|aidl)$/.test(e.name))result.push(p);}}
@@ -85,6 +125,7 @@ export function apply(root,releaseRepo){
   if(/[/\\]res[/\\]values[^/\\]*[/\\].*\.xml$/.test(rel))edit(rel,androidResources);
  }
  edit('android/loader/app/src/main/AndroidManifest.xml',s=>s.replace('Endcord for the current Discord Android app: loads the Endcord bundle and its plugins into Discord. Based on Revenge.','NexusCord for the current Discord Android app: loads the NexusCord bundle and its plugins into Discord. Based on Revenge.'));
+ edit('android/installer/app/src/main/java/app/revenge/manager/installer/util/SignedRelease.kt',patchAndroidSignedRelease);
  edit('bundle/src/core/i18n/index.ts',patchI18n);
  edit('bundle/src/lib/addons/plugins/index.ts',patchPrivacyRestart);
  edit('bundle/src/lib/ui/settings/patches/tabs.tsx',patchTabs);

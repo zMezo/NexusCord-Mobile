@@ -39,7 +39,7 @@ jobs:
           [[ "$RELEASE_REPO" =~ ^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+$ ]] || { echo 'Invalid release repository; enter owner/repo'; exit 1; }
           test -n "$NEXUS_RELEASE_KEY" || { echo 'Missing new NEXUS_UPDATE_KEY secret'; exit 1; }
           test "$RELEASE_REPO" = "zMezo/NexusCord-Mobile" || { echo 'Use the existing public repository'; exit 1; }
-          if [[ "$BUNDLE_ONLY" == "true" ]]; then
+          if [[ "$BUNDLE_ONLY" == "true" || -f release/upstream-revision.txt ]]; then
             test -f release/mobile-update-key.txt || { echo 'Publish the full v8.8.0 build first'; exit 1; }
             REV=$(cat release/upstream-revision.txt)
             [[ "$REV" =~ ^[a-f0-9]{40}$ ]] || exit 1
@@ -53,8 +53,8 @@ jobs:
           node apply.mjs mobile "$RELEASE_REPO"
           node --input-type=module -e 'import {createPrivateKey,createPublicKey} from "node:crypto";import {writeFileSync} from "node:fs";const k=createPrivateKey(process.env.NEXUS_RELEASE_KEY);if(k.asymmetricKeyType!=="ec"||k.asymmetricKeyDetails.namedCurve!=="prime256v1")throw Error("Expected P-256 key");writeFileSync("mobile/bundle/release-key.pub",createPublicKey(k).export({type:"spki",format:"der"}).toString("base64"));'
           mkdir -p release
-          if [[ "$BUNDLE_ONLY" == "true" ]]; then
-            cmp release/mobile-update-key.txt mobile/bundle/release-key.pub || { echo 'Signing key changed; full native rebuild required'; exit 1; }
+          if [[ -f release/mobile-update-key.txt ]]; then
+            cmp release/mobile-update-key.txt mobile/bundle/release-key.pub || { echo 'Signing key changed; do not rotate the trusted key'; exit 1; }
             node verify-release.mjs release mobile/bundle/release-key.pub
           fi
           cp mobile/bundle/release-key.pub release/mobile-update-key.txt
