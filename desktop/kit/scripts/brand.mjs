@@ -38,8 +38,41 @@ export function patchSettingsRegistration(s) {
 export function patchWindowsBuildTarget(s) {
   return replaceRequired(s, 'defines["process.platform"] = JSON.stringify(process.platform);', 'defines["process.platform"] = JSON.stringify("win32");');
 }
+export function patchTrayMemory(s) {
+  s = replaceRequired(s, 'const FIRST_TRIM_DELAY = 60_000;', 'const FIRST_TRIM_DELAY = 5 * 60_000;');
+  s = s.replace('const REPEAT_TRIM_INTERVAL = 10 * 60_000;\n', '');
+  s = replaceRequired(s, 'async function trim(win: BrowserWindow) {',
+    'async function trim(win: BrowserWindow, level: "critical" | "moderate" = "critical") {');
+  s = replaceRequired(s, '        await dbg.sendCommand("Memory.simulatePressureNotification", { level: "critical" });',
+    '        await dbg.sendCommand("Memory.simulatePressureNotification", { level });');
+  s = replaceRequired(s, '        await dbg.sendCommand("HeapProfiler.collectGarbage");',
+    '        if (level === "critical") await dbg.sendCommand("HeapProfiler.collectGarbage");');
+  return replaceRequired(s, [
+    '            if (!isOutOfSight()) return;',
+    '            await trimAndMeasure(win, { workingSets: true });',
+    '            if (isOutOfSight()) schedule(REPEAT_TRIM_INTERVAL);'
+  ].join('\n'), [
+    '            if (!isOutOfSight() || win.webContents.debugger.isAttached()) return;',
+    '            // Run once per hidden period without forcing GC or evicting working-set pages.',
+    '            await trim(win, "moderate");'
+  ].join('\n'));
+}
+
+export function patchGameFrameLimiter(s) {
+  return replaceRequired(s,
+    '        frameInterval = framesPerSecond ? 1000 / framesPerSecond : 0;',
+    '        const interval = framesPerSecond ? 1000 / framesPerSecond : 0;\n        if (frameInterval === interval) return;\n        frameInterval = interval;');
+}
+
+export function patchProductionSourceMaps(s) {
+  s = replaceRequired(s, 'const sourcemap = watch ? "inline" : "external";', 'const sourcemap = watch ? "inline" : false;');
+  return replaceRequired(s, 'const sourceMapFooter = s => watch ? "" : `//# sourceMappingURL=endcord://${s}.js.map`;', 'const sourceMapFooter = () => "";');
+}
+
 export function brand(src, root) {
-  edit(path.join(src, 'scripts/build/build.mjs'), patchWindowsBuildTarget);
+  edit(path.join(src, 'scripts/build/build.mjs'), s => patchProductionSourceMaps(patchWindowsBuildTarget(s)));
+  edit(path.join(src, 'src/main/memoryTrim.ts'), patchTrayMemory);
+  edit(path.join(src, 'src/utils/frameLimiter.ts'), patchGameFrameLimiter);
   const settingsCore = path.join(src, 'src/plugins/_core/settings.tsx');
   edit(settingsCore, patchSettingsRegistration);
 
@@ -50,18 +83,18 @@ export function brand(src, root) {
       const line = `disabledFeatures.add("${feature}");`;
       s = replaceRequired(s, line, `if (process.env.NEXUS_ECO_MODE !== "1") ${line}`);
     }
-    return replaceRequired(s, "!settings.disableBackgroundMemoryTrim", "settings.nexusBackgroundMemoryTrim === true");
+    return replaceRequired(s, "!settings.disableBackgroundMemoryTrim", "settings.nexusBackgroundMemoryTrim !== false");
   });
 
   edit(path.join(src, "src/main/index.ts"), s => replaceRequired(s,
-    "!RendererSettings.store.disableBackgroundMemoryTrim", "RendererSettings.store.nexusBackgroundMemoryTrim === true"));
+    "!RendererSettings.store.disableBackgroundMemoryTrim", "RendererSettings.store.nexusBackgroundMemoryTrim !== false"));
 
   const ipc = path.join(src, 'src/main/ipcMain.ts');
 
   const settingsApi = path.join(src, 'src/api/Settings.ts');
   edit(settingsApi, s => replaceRequired(
     replaceRequired(s, "disableBackgroundMemoryTrim: boolean;", "nexusBackgroundMemoryTrim: boolean;"),
-    "disableBackgroundMemoryTrim: false,", "nexusBackgroundMemoryTrim: false,")
+    "disableBackgroundMemoryTrim: false,", "nexusBackgroundMemoryTrim: true,")
     .replace('pandaVisits: true,', 'pandaVisits: false,')
     .replace('hideContributorBadge: false,', 'hideContributorBadge: true,')
     .replace('autoUpdate: true,', 'autoUpdate: false,')
@@ -78,7 +111,7 @@ export function brand(src, root) {
   edit(path.join(src,'src/preload.ts'),s=>patchUpdatePreload(s));
   edit(path.join(src, "src/components/settings/tabs/endcord/index.tsx"), s => replaceRequired(s,
     '{ key: "disableBackgroundMemoryTrim", title: t("Keep caches while Discord is minimized or in the tray"), description: t("By default Endcord frees cached memory a minute after the window is hidden"), restartRequired: true }',
-    '{ key: "nexusBackgroundMemoryTrim", title: "Free cached memory in the tray", description: "Uses less memory while hidden. Restoring Discord may take longer.", restartRequired: true }'));
+    '{ key: "nexusBackgroundMemoryTrim", title: "Free cached memory in the tray", description: "Gives Chromium a chance to release cached memory after five minutes in the tray.", restartRequired: true }'));
   const report = patchSurfaces(src);
   fs.writeFileSync(path.join(root, 'interface-patch-report.txt'), report.join('\n'));
   console.log('NexusCord interface patches applied.');

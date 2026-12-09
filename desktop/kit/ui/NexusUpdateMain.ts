@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { app, ipcMain } from "electron";
 import { spawn } from "node:child_process";
-import { mkdtemp, writeFile, rm, mkdir, appendFile } from "node:fs/promises";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { readRelease, newer, verifyExe, MAX_EXE } from "./NexusUpdateVerify";
 import { updateTrust } from "./NexusUpdateTrust";
@@ -16,11 +16,7 @@ let status="Automatic update check pending.";
 function report(message:string){
  status=message;
  console.info("[NexusCord updater]",message);
- const local=process.env.LOCALAPPDATA;
- if(local){
-  const dir=join(local,"NexusCordBuild","v7");
-  void mkdir(dir,{recursive:true}).then(()=>appendFile(join(dir,"auto-check.log"),new Date().toISOString()+" "+message+"\n")).catch(()=>{});
- }
+
 }
 async function bytes(name:string,max:number){
  const r=await fetch(base+name,{redirect:"error",signal:AbortSignal.timeout(90000),cache:"no-store"});

@@ -70,7 +70,7 @@ function DashboardInner(){
  const [baseline,setBaseline]=React.useState<number|null>(()=>{try{const v=Number(prefStore.getItem("nexus-frame-baseline"));return v>0&&Number.isFinite(v)?v:null;}catch{return null;}});
  const [limit,setLimit]=React.useState(40);
  const [compact,setCompact]=React.useState(()=>prefStore.getItem("nexus-compact") === "1");
- const [trimEnabled,setTrimEnabled]=React.useState(()=>Settings?.nexusBackgroundMemoryTrim===true);
+ const [trimEnabled,setTrimEnabled]=React.useState(()=>Settings?.nexusBackgroundMemoryTrim!==false);
  const cancel=React.useRef<null|(()=>void)>(null);
  React.useEffect(()=>()=>cancel.current?.(),[]);
  React.useEffect(()=>{let alive=true;void loadPreferences().then(()=>{if(!alive)return;setMode(prefStore.getItem("nexus-performance-profile")||"balanced");setCompact(prefStore.getItem("nexus-compact")==="1");const b=Number(prefStore.getItem("nexus-frame-baseline"));setBaseline(b>0&&Number.isFinite(b)?b:null);try{const a=JSON.parse(prefStore.getItem("nexus-favorites")||"[]");if(Array.isArray(a))setFavorites(a.filter(x=>typeof x==="string"));}catch{}});return()=>{alive=false;};},[]);
