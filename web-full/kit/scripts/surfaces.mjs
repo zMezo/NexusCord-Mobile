@@ -101,6 +101,15 @@ export function patchSurfaces(src){
  const report=[];
  function apply(rel,fn,required=false){const f=path.join(src,rel);if(!fs.existsSync(f)){if(required)throw Error('Missing interface source: '+rel);report.push('not found: '+rel);return;}const old=fs.readFileSync(f,'utf8'),next=fn(old);if(next!==old){fs.writeFileSync(f,next);report.push('patched: '+rel);}else if(required)throw Error('Interface changed: '+rel);else report.push('no matching presentation: '+rel);}
  apply('src/plugins/_core/supportHelper.tsx',patchSupportLinks,true);
+ fs.copyFileSync(new URL("../ui/NexusPluginPreview.tsx",import.meta.url),path.join(src,"src/components/settings/tabs/plugins/NexusPluginPreview.tsx"));
+ apply('src/components/settings/tabs/plugins/PluginPreview.tsx',s=>s
+  .replace('<figure className={cl("preview")}>','<figure className={cl("preview")} style={{ position: "relative" }}>')
+  .replace('        </figure>','            <span aria-label="NexusCord" style={{ position: "absolute", top: 0, right: 0, background: "#182535", color: "#9ee2d7", minWidth: "23%", textAlign: "right", padding: "4px 12px", borderBottomLeftRadius: 6, fontWeight: 700, zIndex: 1 }}>NC · NexusCord</span>\n        </figure>'),true);
+ apply('src/components/settings/tabs/plugins/PluginModal.tsx',s=>s
+  .replace('import { PluginPreview }','import { NexusPluginPreview, hasNexusPreview } from "./NexusPluginPreview";\nimport { PluginPreview }')
+  .replace('<div className={cl("header")}>','<div className={cl("header")}><span aria-label="NexusCord" style={{ color: "#9ee2d7", fontWeight: 700 }}>NC</span>')
+  .replace('{!pluginMeta.userPlugin && (\n                    <ErrorBoundary noop>\n                        <PluginPreview', '{hasNexusPreview(plugin.name) ? <NexusPluginPreview key={plugin.name} name={plugin.name} /> : !pluginMeta.userPlugin && (\n                    <ErrorBoundary noop>\n                        <PluginPreview'),true);
+
  apply('src/components/settings/tabs/plugins/PluginModal.tsx',s=>s
   .replace(/\{!pluginMeta\.userPlugin && \([\s\S]*?vc-settings-modal-links[\s\S]*?<\/div>\s*\)\}/,'')
   .replace(/^import \{ GithubButton \} from "[^"]+";\r?\n/m,'')

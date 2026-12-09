@@ -30,7 +30,7 @@ test('Theme Studio uses controlled sliders and preserves actions',()=>{
 });
 test("What's New shows NexusCord release and no upstream advertisement",()=>{
  const s=patchReleaseNotes('/* Copyright Endcord */\nexport const RELEASES: Release[] = [{version:"4.1.1",summary:"Endcord GitHub releases"}];');
- assert.match(s,/version: "8.8.8"/);assert(!s.includes('4.1.1'));assert(!s.includes('GitHub releases'));assert.match(s,/Copyright Endcord/);syntax(s);
+ assert.match(s,/version: "8.8.9"/);assert(!s.includes('4.1.1'));assert(!s.includes('GitHub releases'));assert.match(s,/Copyright Endcord/);syntax(s);
  const modal=patchReleaseModal(`function open(release = RELEASES.find(({ version }) => compareVersions(version, VERSION) <= 0)){return <Modal title={t("What's new in Endcord {version}", { version: release.version })}/>;}`);
  assert.match(modal,/release = RELEASES\[0\]/);assert.match(modal,/new in NexusCord/);syntax(modal);
 });

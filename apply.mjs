@@ -104,6 +104,16 @@ export function apply(root,releaseRepo){
    .replace(/^[ \t]*viewModel\.refreshClassic\(\)\r?\n/m,'');
  });
  edit('bundle/src/core/i18n/index.ts',patchI18n);
+ const pluginCard = 'bundle/src/core/ui/settings/pages/Plugins/components/PluginCard.tsx';
+ fs.copyFileSync(path.join(here,'overlay/NexusPluginPreview.tsx'),path.join(root,path.dirname(pluginCard),'NexusPluginPreview.tsx'));
+ edit(pluginCard,s=>{
+  const hook = '    return <View style={{ flexDirection: "row", gap: 6 }}>';
+  s = required(s,hook,'    const SettingsComponent = plugin.getPluginSettingsComponent();\n    const hasPreview = hasNexusPreview(plugin.name);\n\n'+hook,'plugin settings actions');
+  s = required(s,'disabled={!plugin.getPluginSettingsComponent()}','disabled={!SettingsComponent && !hasPreview}','plugin settings availability');
+  s = required(s,'render: plugin.getPluginSettingsComponent(),','render: hasPreview ? () => <>\n                    <NexusPluginPreview name={plugin.name} />\n                    {SettingsComponent && <SettingsComponent />}\n                </> : SettingsComponent,','plugin settings preview');
+  return 'import { hasNexusPreview, NexusPluginPreview } from "./NexusPluginPreview";\n'+s;
+ });
+
  edit('bundle/src/lib/addons/plugins/index.ts',patchPrivacyRestart);
  edit('bundle/src/lib/ui/settings/patches/tabs.tsx',patchTabs);
  edit('bundle/scripts/sign-release.mjs',patchSigner);

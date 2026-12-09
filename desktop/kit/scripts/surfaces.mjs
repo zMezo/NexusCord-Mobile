@@ -24,7 +24,7 @@ export function patchGeneralSettings(s){
  const card=/^[ \t]*<SpecialCard\s*\r?\n[ \t]*accent="honey"\s*\r?\n[ \t]*title=(?:\{t\("Support Endcord"\)\}|"Upstream credits")[\s\S]*?^[ \t]*\/>[ \t]*\r?\n/m;
  if(card.test(s))s=s.replace(card,'');
  else if(/title=(?:\{t\("Support Endcord"\)\}|"Upstream credits")/.test(s))throw Error('Support card layout changed; cannot safely remove it.');
- return s.replace('v{VERSION} �','v8.8.8 �').replace('text={t("View Source Code")}','text="NexusCord on GitHub"').replace(/openExternal\(REPO_URL\)/g,'openExternal('+JSON.stringify(projectRepo)+')').replace('IS_WINDOWS, REPO_URL','IS_WINDOWS');
+ return s.replace('v{VERSION} �','v8.8.9 �').replace('text={t("View Source Code")}','text="NexusCord on GitHub"').replace(/openExternal\(REPO_URL\)/g,'openExternal('+JSON.stringify(projectRepo)+')').replace('IS_WINDOWS, REPO_URL','IS_WINDOWS');
 }
 // Keep the existing Theme Studio design model and callbacks; replace presentation only.
 export function patchStudio(s){
@@ -44,7 +44,7 @@ export function patchReleaseNotes(s){
  const at=s.indexOf(anchor);
  if(at<0)throw Error('Release notes source changed');
  return s.slice(0,at)+`export const RELEASES: Release[] = [
-  { version: "8.8.8", summary: "Signed NexusCord update channel.", highlights: [
+  { version: "8.8.9", summary: "Signed NexusCord update channel.", highlights: [
     { Icon: SlidersIcon, title: "NexusCord Updates", description: "Check for publisher-signed Windows releases from Performance Center. Existing settings stay in place." },
     { Icon: SlidersIcon, title: "Faster navigation", description: "Core navigation styles shorten visual transitions. No plugin to enable, no extra message requests." },
     { Icon: SparkleIcon, title: "Owner recognition", description: "A built-in ID-checked profile section identifies the three project owners, independent of custom badges." },
@@ -101,6 +101,15 @@ export function patchSurfaces(src){
  const report=[];
  function apply(rel,fn,required=false){const f=path.join(src,rel);if(!fs.existsSync(f)){if(required)throw Error('Missing interface source: '+rel);report.push('not found: '+rel);return;}const old=fs.readFileSync(f,'utf8'),next=fn(old);if(next!==old){fs.writeFileSync(f,next);report.push('patched: '+rel);}else if(required)throw Error('Interface changed: '+rel);else report.push('no matching presentation: '+rel);}
  apply('src/plugins/_core/supportHelper.tsx',patchSupportLinks,true);
+ fs.copyFileSync(new URL("../ui/NexusPluginPreview.tsx",import.meta.url),path.join(src,"src/components/settings/tabs/plugins/NexusPluginPreview.tsx"));
+ apply('src/components/settings/tabs/plugins/PluginPreview.tsx',s=>s
+  .replace('<figure className={cl("preview")}>','<figure className={cl("preview")} style={{ position: "relative" }}>')
+  .replace('        </figure>','            <span aria-label="NexusCord" style={{ position: "absolute", top: 0, right: 0, background: "#182535", color: "#9ee2d7", minWidth: "23%", textAlign: "right", padding: "4px 12px", borderBottomLeftRadius: 6, fontWeight: 700, zIndex: 1 }}>NC · NexusCord</span>\n        </figure>'),true);
+ apply('src/components/settings/tabs/plugins/PluginModal.tsx',s=>s
+  .replace('import { PluginPreview }','import { NexusPluginPreview, hasNexusPreview } from "./NexusPluginPreview";\nimport { PluginPreview }')
+  .replace('<div className={cl("header")}>','<div className={cl("header")}><span aria-label="NexusCord" style={{ color: "#9ee2d7", fontWeight: 700 }}>NC</span>')
+  .replace('{!pluginMeta.userPlugin && (\n                    <ErrorBoundary noop>\n                        <PluginPreview', '{hasNexusPreview(plugin.name) ? <NexusPluginPreview key={plugin.name} name={plugin.name} /> : !pluginMeta.userPlugin && (\n                    <ErrorBoundary noop>\n                        <PluginPreview'),true);
+
  apply('src/components/settings/tabs/plugins/PluginModal.tsx',s=>s
   .replace(/\{!pluginMeta\.userPlugin && \([\s\S]*?vc-settings-modal-links[\s\S]*?<\/div>\s*\)\}/,'')
   .replace(/^import \{ GithubButton \} from "[^"]+";\r?\n/m,'')
@@ -125,7 +134,7 @@ export function patchSurfaces(src){
  apply('src/components/settings/tabs/plugins/PluginModal.tsx',s=>s.replace(/>\{plugin\.name\}</g,`>{(${displayExpression})(plugin.name)}<`).replace(/title=\{plugin\.name\}/g,`title={(${displayExpression})(plugin.name)}`));
  apply('src/components/settings/tabs/diagnostics/index.tsx',s=>s.replace(/>\{row\.name\}</g,`>{(${displayExpression})(row.name)}<`).replace(/>\{name\}</g,`>{(${displayExpression})(name)}<`));
  apply('src/plugins/endcordToolbox/index.tsx',s=>s.replace('tooltip={isShown ? null : "Endcord"}', 'tooltip={isShown ? null : "NexusCord"}'),true);
- apply('src/plugins/endcordToolbox/ControlCenter.tsx',s=>s.replace('>{VERSION}</button>','>8.8.8</button>'));
+ apply('src/plugins/endcordToolbox/ControlCenter.tsx',s=>s.replace('>{VERSION}</button>','>8.8.9</button>'));
  apply('src/components/settings/tabs/endcord/index.tsx',patchGeneralSettings,true);
  apply('src/plugins/themeStudio/StudioTab.tsx',patchStudio,true);
  apply('src/components/whatsNew/releases.ts',patchReleaseNotes,true);
