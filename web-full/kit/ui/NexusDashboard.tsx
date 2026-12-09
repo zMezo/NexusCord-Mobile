@@ -6,6 +6,7 @@ import { Settings } from "@api/Settings";
 import { React } from "@webpack/common";
 import ErrorBoundary from "@components/ErrorBoundary";
 import type { IconProps } from "@utils/types";
+import { hasNexusPreview, NexusPluginPreview } from "./settings/tabs/plugins/NexusPluginPreview";
 import plugins from "~plugins";
 import "./NexusDashboard.css";
 import { NexusTeam } from "./NexusTeam";
@@ -63,7 +64,8 @@ function DashboardInner(){
  const [diagnosticText,setDiagnosticText]=React.useState("");
  const [,refreshInventory]=React.useState(0);
  const [mode,setMode]=React.useState(()=>prefStore.getItem("nexus-performance-profile")||"balanced");
- const [scope,setScope]=React.useState("enabled");
+ const [scope,setScope]=React.useState("all");
+ const [preview,setPreview]=React.useState("");
  const [latest,setLatest]=React.useState<number|null>(null);
  const [baseline,setBaseline]=React.useState<number|null>(()=>{try{const v=Number(prefStore.getItem("nexus-frame-baseline"));return v>0&&Number.isFinite(v)?v:null;}catch{return null;}});
  const [limit,setLimit]=React.useState(40);
@@ -76,9 +78,15 @@ function DashboardInner(){
  const active=all.filter(n=>Settings?.plugins?.[n]?.enabled);
  const activeSet=new Set(active);
  const visible=React.useMemo(()=>{
-   const pool=(scope==="all"?all:scope==="nexus"?all.filter(n=>n.startsWith("Nexus")):scope==="favorites"?all.filter(n=>favorites.includes(n)):scope==="disabled"?all.filter(n=>!activeSet.has(n)):active);
-   const query=filter.trim().toLowerCase();
-   return pool.filter(n=>nexusDisplayName(n).toLowerCase().includes(query)||n.toLowerCase().includes(query));
+   const pool=((scope==="all"||scope==="previews")?all:scope==="nexus"?all.filter(n=>n.startsWith("Nexus")):scope==="favorites"?all.filter(n=>favorites.includes(n)):scope==="disabled"?all.filter(n=>!activeSet.has(n)):active);
+   const words=filter.toLowerCase().split(/\s+/).filter(Boolean);
+   const saved=new Set(favorites);
+   return pool.filter(n=>{
+     if(scope==="previews"&&!hasNexusPreview(n))return false;
+     if(!words.length)return true;
+     const text=[n,nexusDisplayName(n),plugins[n]?.description].join(" ").toLowerCase();
+     return words.every(word=>text.includes(word));
+   }).sort((a,b)=>Number(saved.has(b))-Number(saved.has(a)));
  },[scope,all,favorites,activeSet,filter]);
  const starts=globalThis.performance?.getEntriesByName?.("endcord:renderer:start") ?? [];
  const ends=globalThis.performance?.getEntriesByName?.("endcord:renderer:end") ?? [];
@@ -131,18 +139,35 @@ function DashboardInner(){
    {tab==="plugins" && <section>
      <h2>Plugin inventory</h2>
      <p>Browse installed plugins and save your favorites.</p><div className="nexus-chip-row"><button onClick={()=>refreshInventory(n=>n+1)}>Refresh inventory</button><button onClick={()=>{setFilter("");setScope("all");setLimit(40);}}>Clear filters</button></div>
-     <div className="nexus-chip-row">{["enabled","all","disabled","nexus","favorites"].map(s=><button key={s} aria-pressed={scope===s} onClick={()=>{setScope(s);setLimit(40);}}>{s}</button>)}</div>
+     <div className="nexus-chip-row">{["enabled","all","disabled","nexus","favorites","previews"].map(s=><button key={s} aria-pressed={scope===s} onClick={()=>{setScope(s);setLimit(40);}}>{s}</button>)}</div>
      <div className="nexus-chip-row"><button onClick={()=>enablePack(["NexusDraftLens","NexusTextBudget","NexusTextDelta","NexusChecklist"])}>Writing toolkit</button><button onClick={()=>enablePack(["NexusFramePulse","NexusReadingLane"])}>Performance toolkit</button><button onClick={()=>enablePack(["NexusJsonCheck","NexusNumberStats","NexusDuration","NexusLineFilter"])}>Utility toolkit</button></div>
-     <input aria-label="Filter plugins" placeholder="Filter plugins" value={filter} onChange={e=>{setFilter(e.target.value);setLimit(40);}}/>
-     <div className="nexus-list">{visible.slice(0,limit).map(n=><div key={n}><span>{nexusDisplayName(n)}</span><small>{Settings?.plugins?.[n]?.enabled?"Enabled":"Disabled"}</small><button aria-label={`${favorites.includes(n)?"Unfavorite":"Favorite"} ${n}`} aria-pressed={favorites.includes(n)} onClick={()=>star(n)}>{favorites.includes(n)?"★":"☆"}</button></div>)}</div>
-     <p>{Math.min(limit,visible.length)} of {visible.length} matching plugins</p>
+     <input aria-label="Filter plugins" type="search" placeholder="Search names and descriptions" value={filter} onChange={e=>{setFilter(e.target.value);setLimit(40);}}/>
+     <p role="status">{visible.length ? `${Math.min(limit,visible.length)} of ${visible.length} plugins` :
+       scope==="favorites"&&!favorites.length ? "Select a star in All to save your first favorite." : "No matches. Clear filters or try fewer words."}</p>
+     <div className="nexus-list" key={scope+":"+filter}>
+       {visible.slice(0,limit).map(n=><article key={n}>
+         <div>
+           <span><strong>{nexusDisplayName(n)}</strong>
+             <small className="nexus-desc">{plugins[n]?.description}</small>
+           </span>
+           <small className={activeSet.has(n)?"nexus-on":""}>{activeSet.has(n)?"Enabled":"Disabled"}</small>
+           {hasNexusPreview(n)&&<button aria-expanded={preview===n} onClick={()=>setPreview(preview===n?"":n)}>{preview===n?"Close":"Preview"}</button>}
+           <button aria-label={`${favorites.includes(n)?"Unfavorite":"Favorite"} ${n}`} aria-pressed={favorites.includes(n)} onClick={()=>star(n)}>{favorites.includes(n)?"★":"☆"}</button>
+         </div>
+         {preview===n&&<NexusPluginPreview name={n}/>}
+       </article>)}
+     </div>
      {visible.length>limit&&<button onClick={()=>setLimit(n=>n+40)}>Show 40 more</button>}
    </section>}
    
    {tab==="updates" && <section>
      <h2>NexusCord Web updates</h2>
-     <p>Installed version: 8.8.0. Use NexusCord-Web-Full-Updater.exe to install signed updates. Your settings stay in browser storage when the extension remains in the same folder.</p>
-     <p>Open the Windows updater to check for updates, then reload the extension and refresh Discord. Optional sign-in checks are available in the updater.</p>
+     <p>Installed version: 8.8.0</p>
+     <ol style={{listStyle:"decimal",paddingLeft:24,lineHeight:1.7}}>
+       <li>Run NexusCord-Web-Full-Updater.exe and install the signed update in the same folder to keep your settings.</li>
+       <li>Open your browser’s Extensions page and reload NexusCord.</li>
+       <li>Refresh Discord and check the installed version here.</li>
+     </ol>
      <button onClick={()=>window.open("https://github.com/zMezo/NexusCord-Mobile/releases", "_blank", "noopener,noreferrer")}>Open releases</button>
    </section>}
    {tab==="about" && <section>

@@ -71,3 +71,14 @@ html[data-nexus-perf="minimal"] .ec-control-root {filter:none!important;}
 :root .vc-settings-tab .ec-studio-choice:focus-visible,:root .vc-settings-tab .ec-studio-preset:focus-visible,:root .vc-settings-tab .nexus-range-input:focus-visible{outline:2px solid #9ee2d7;outline-offset:3px;}
 
 .nexus-dashboard .nexus-diagnostic-text{width:100%;box-sizing:border-box;resize:vertical;padding:12px;margin:8px 0;background:var(--background-tertiary);color:var(--text-normal);border:1px solid var(--background-modifier-accent);border-radius:8px;font-family:monospace}
+
+.nexus-dashboard .nexus-list{max-height:min(58vh,640px);scrollbar-gutter:stable}
+.nexus-list article>div{flex-wrap:wrap;padding:14px 6px}
+.nexus-list article>div>span{min-width:min(180px,100%)}
+.nexus-list .nexus-desc{display:block;margin-top:4px;line-height:1.45;color:var(--text-muted)}
+.nexus-list .nexus-on{color:var(--text-positive)}
+.nexus-dashboard :is(button,input):focus-visible{outline:2px solid var(--text-link);outline-offset:2px}
+.nexus-dashboard .nexus-chip-row button{text-transform:capitalize}
+.nexus-list article:focus-within{background:var(--background-modifier-hover)}
+.nexus-list article figure{margin-top:8px}
+@media(max-width:560px){.nexus-list article>div>span{flex-basis:100%}.nexus-dashboard .nexus-tabs{flex-wrap:wrap}.nexus-dashboard button{min-height:40px}}

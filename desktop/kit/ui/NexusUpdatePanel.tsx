@@ -4,9 +4,31 @@ type Info={current:string;latest:string;available:boolean;notes:string;status?:s
 type Bridge={check:()=>Promise<Info>;install:()=>Promise<string>};
 function bridge():Bridge|undefined {return (globalThis as typeof globalThis & {NexusUpdates?:Bridge}).NexusUpdates;}
 export function NexusUpdatePanel(){
- const [info,setInfo]=React.useState<Info|null>(null),[status,setStatus]=React.useState("Check for a signed NexusCord release."),[busy,setBusy]=React.useState(false);
- async function check(){setBusy(true);try{const api=bridge();if(!api)throw Error("Update interface unavailable");const v=await api.check();setInfo(v);setStatus(v.staged?"Verified update downloaded. Fully exit Discord to install automatically.":v.available?"A verified update is available. "+(v.status??""):"You are up to date.");}catch(e){setInfo(null);setStatus(e instanceof Error?e.message:String(e));}finally{setBusy(false);}}
- async function install(){setBusy(true);try{const api=bridge();if(!api)throw Error("Update interface unavailable");setStatus(await api.install());}catch(e){setStatus(e instanceof Error?e.message:String(e));}finally{setBusy(false);}}
- React.useEffect(()=>{void check();},[]);
- return <section><h2>NexusCord Updates</h2><p>Installed version: 8.8.9</p>{info&&<><p>Latest verified version: {info.latest}</p><p>{info.notes}</p></>}<div className="nexus-chip-row"><button disabled={busy} onClick={check}>Check for updates</button><button disabled={busy||!info?.available||info?.staged} onClick={install}>Download update</button></div><p role="status">{status}</p><small>Updates download automatically only at launch or when requested here, then install when Discord fully exits. The buttons are optional.</small></section>;
+ const [info,setInfo]=React.useState<Info|null>(null);
+ const [busy,setBusy]=React.useState("");
+ const [error,setError]=React.useState("");
+ async function refresh(download=false){
+   setBusy(download?"Downloading and verifying…":"Checking for updates…");
+   setError("");
+   try{
+     const api=bridge();
+     if(!api)throw Error("Update interface unavailable. Reopen Discord and try again.");
+     if(download)await api.install();
+     setInfo(await api.check());
+   }catch(e){setError(e instanceof Error?e.message:String(e));}
+   finally{setBusy("");}
+ }
+ React.useEffect(()=>{void refresh();},[]);
+ return <section aria-busy={!!busy}>
+   <h2>NexusCord Updates</h2>
+   <p role="status"><strong>{busy||error||(info?.staged?"Ready to install":info?.available?"Update available":info?"Up to date":"Checking for updates…")}</strong></p>
+   <p>Installed version: {info?.current??"8.8.10"}{info&&<> · Latest verified version: {info.latest}</>}</p>
+   {info?.notes&&<p>{info.notes}</p>}
+   {info?.staged?<p>Right-click Discord in the Windows system tray and choose Quit Discord. Allow the installer to finish, then reopen Discord and check the installed version.</p>:
+   <small>Updates download at launch or on request and install when Discord fully exits.</small>}
+   <div className="nexus-chip-row">
+     <button disabled={!!busy} onClick={()=>refresh()}>{error?"Retry check":"Check for updates"}</button>
+     {info?.available&&!info.staged&&<button disabled={!!busy} onClick={()=>refresh(true)}>Download update</button>}
+   </div>
+ </section>;
 }

@@ -12,7 +12,7 @@ test('dashboard can import before Discord React resolves',()=>{
  const notReady=new Proxy({}, {get(){throw Error('Discord React is not ready');}});
  const m={exports:{}};
  vm.runInNewContext(compile(source),{module:m,exports:m.exports,require:n=>{
- if(n==='./NexusUpdatePanel')return {NexusUpdatePanel:()=>null};if(n==='./NexusTeam')return {NexusTeam:()=>null};
+ if(n==='./settings/tabs/plugins/NexusPluginPreview')return {hasNexusPreview:()=>false,NexusPluginPreview:()=>null};if(n==='./NexusUpdatePanel')return {NexusUpdatePanel:()=>null};if(n==='./NexusTeam')return {NexusTeam:()=>null};
  if(n==='@webpack/common')return {React:notReady};
  if(n==='@components/ErrorBoundary')return {__esModule:true,default:()=>null};
  if(n==='@api/DataStore'||n==='@api/PluginProfiles'||n==='@api/Settings'||n==='~plugins'||n.endsWith('.css'))return {};
@@ -49,7 +49,7 @@ test('dashboard opens without localStorage or native API in renderer',()=>{
  const React={createElement:(type,props,...children)=>({type,props,children}),useState:init=>[typeof init==='function'?init():init,()=>{}],useRef:x=>({current:x}),useMemo:fn=>fn(),useEffect:()=>{}};
  const doc={documentElement:{dataset:{nexusMinimal:"1"}}};
  const ctx={module:m,exports:m.exports,document:doc,require:n=>{
- if(n==='./NexusUpdatePanel')return {NexusUpdatePanel:()=>null};if(n==='./NexusTeam')return {NexusTeam:()=>null};
+ if(n==='./settings/tabs/plugins/NexusPluginPreview')return {hasNexusPreview:()=>false,NexusPluginPreview:()=>null};if(n==='./NexusUpdatePanel')return {NexusUpdatePanel:()=>null};if(n==='./NexusTeam')return {NexusTeam:()=>null};
  if(n==='@webpack/common')return {React};
  if(n==='@components/ErrorBoundary')return {__esModule:true,default:()=>null};
  if(n==='@api/DataStore')return {get:()=>Promise.reject(Error('storage unavailable')),set:()=>Promise.reject(Error('storage unavailable'))};
@@ -93,7 +93,7 @@ test('Patch Helper is removed from settings navigation, other tabs remain',()=>{
  test('frame measurement safely handles missing animation APIs',()=>{
  const m={exports:{}},updates=[];
  const React={createElement:(type,props,...children)=>({type,props,children}),useState:init=>[typeof init==='function'?init():init,x=>updates.push(x)],useRef:x=>({current:x}),useMemo:fn=>fn(),useEffect:()=>{}};
- vm.runInNewContext(compile(source),{module:m,exports:m.exports,document:{documentElement:{dataset:{}}},require:n=>{if(n==='./NexusUpdatePanel')return {NexusUpdatePanel:()=>null};if(n==='./NexusTeam')return {NexusTeam:()=>null};
+ vm.runInNewContext(compile(source),{module:m,exports:m.exports,document:{documentElement:{dataset:{}}},require:n=>{if(n==='./settings/tabs/plugins/NexusPluginPreview')return {hasNexusPreview:()=>false,NexusPluginPreview:()=>null};if(n==='./NexusUpdatePanel')return {NexusUpdatePanel:()=>null};if(n==='./NexusTeam')return {NexusTeam:()=>null};
  if(n==='@webpack/common')return {React};if(n==='@components/ErrorBoundary')return {__esModule:true,default:()=>null};if(n==='@api/DataStore')return {get:async()=>undefined,set:async()=>{}};if(n==='@api/Settings')return {Settings:{plugins:{}}};if(n==='~plugins')return {__esModule:true,default:{}};return {};}});
  const view=m.exports.NexusDashboard().children[0].type();
  function find(n){if(!n||typeof n!=='object')return;if(Array.isArray(n)){for(const c of n){const b=find(c);if(b)return b;}return;}if(n.type==='button'&&n.children.includes('Measure frames'))return n;return find(n.children);}

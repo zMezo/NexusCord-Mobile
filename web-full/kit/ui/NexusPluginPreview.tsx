@@ -121,18 +121,27 @@ export function NexusPluginPreview({ name }: { name: string; }) {
     const example = examples[name];
     if (!hasNexusPreview(name)) return null;
 
+    const dm = name === "NexusBetterIgnore";
+    const hide = name === "NexusDeleteForMe";
+    const action = dm ? "Hide Jamie" : hide ? "Hide message" : "Show result";
     return (
-        <figure style={{ margin: "0 0 16px", padding: 16, borderRadius: 10, background: "var(--background-secondary)" }}>
-            <figcaption style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 600 }}>
-                <span aria-label="NexusCord" style={{ color: "#9ee2d7" }}>NC</span>
-                {name} preview
+        <figure style={{ margin: "0 0 16px", padding: 16, borderRadius: 12, background: "var(--background-secondary)", border: "1px solid var(--background-modifier-accent)" }}>
+            <figcaption style={{ fontWeight: 600 }}>
+                <b style={{ background: "#12675f", color: "white", padding: "3px 6px", borderRadius: 6 }}>NC</b> {name} preview
             </figcaption>
-            <pre style={{ margin: "12px 0", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }} aria-live="polite">
-                {example[showResult ? 1 : 0]}
-            </pre>
-            <button type="button" onClick={() => setShowResult(!showResult)}>
-                {showResult ? "Show example input" : "Show example result"}
+            <section aria-live="polite" style={{ margin: "14px 0", padding: 12, borderRadius: 8, background: "var(--background-primary)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                <small>{dm ? "Direct messages" : hide ? "# general" : showResult ? "Result" : "Example input"}</small>
+                {dm ? ["Alex", "Jamie", "Taylor"].filter(user => !showResult || user !== "Jamie").map(user =>
+                    <p key={user} style={{ marginTop: 8 }}>●  {user}</p>
+                ) : <>
+                    {hide && <p>Alex: Where are the notes?</p>}
+                    <p style={{ marginTop: 8 }}>{example[showResult ? 1 : 0]}</p>
+                </>}
+            </section>
+            <button type="button" style={{ background: "#12675f", color: "white", padding: "8px 14px", borderRadius: 7, cursor: "pointer" }} onClick={() => setShowResult(!showResult)}>
+                {showResult ? dm || hide ? "Undo" : "Show input" : action}
             </button>
+            <small style={{ marginLeft: 10 }}>Sample data only</small>
         </figure>
     );
 }
