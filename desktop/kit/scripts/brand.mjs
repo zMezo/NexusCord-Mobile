@@ -31,7 +31,7 @@ export function patchSettingsRegistration(s) {
   const marker = '            buildEntry({\n                key: "endcord_plugins",';
   if (!s.includes('key: "nexus_performance"')) s = replaceRequired(s, marker, '            buildEntry({ key: "nexus_performance", title: "Performance Center", Component: NexusDashboard, Icon: NexusLogo }),\n' + marker);
   s = s.replace(/^[ \t]*!IS_STANDALONE && PatchHelperTab && buildEntry\(\{\s*key: "endcord_patch_helper",[\s\S]*?^[ \t]*\}\),[ \t]*\r?\n/m, "");
-  return s.replace("`Endcord ${gitHash}${additionalInfo}`", "`NexusCord v8.8.11 (${gitHash})${additionalInfo}`");
+  return s.replace("`Endcord ${gitHash}${additionalInfo}`", "`NexusCord v8.8.12 (${gitHash})${additionalInfo}`");
 }
 // This kit builds the Windows Discord runtime even when CI runs on Linux.
 // Upstream folds process.platform into the bundle, so target Windows explicitly.
@@ -39,7 +39,7 @@ export function patchWindowsBuildTarget(s) {
   return replaceRequired(s, 'defines["process.platform"] = JSON.stringify(process.platform);', 'defines["process.platform"] = JSON.stringify("win32");');
 }
 export function patchTrayMemory(s) {
-  s = replaceRequired(s, 'const FIRST_TRIM_DELAY = 60_000;', 'const FIRST_TRIM_DELAY = 5 * 60_000;');
+  s = replaceRequired(s, 'const FIRST_TRIM_DELAY = 60_000;', 'const FIRST_TRIM_DELAY = 2 * 60_000;');
   s = s.replace('const REPEAT_TRIM_INTERVAL = 10 * 60_000;\n', '');
   s = replaceRequired(s, 'async function trim(win: BrowserWindow) {',
     'async function trim(win: BrowserWindow, level: "critical" | "moderate" = "critical") {');
@@ -64,6 +64,25 @@ export function patchGameFrameLimiter(s) {
     '        const interval = framesPerSecond ? 1000 / framesPerSecond : 0;\n        if (frameInterval === interval) return;\n        frameInterval = interval;');
 }
 
+export function patchGameMode(s) {
+  if (s.includes("let wasActive = false;")) return s;
+  s = replaceRequired(s,
+    "// A game that was only tabbed out of for a moment shouldn't cost a cleanup\nconst TRIM_DELAY = 60_000;",
+    'let wasActive = false;');
+  s = s.replace('let trimTimer: ReturnType<typeof setTimeout> | undefined;\nlet trimmedThisGame = false;\n', '');
+  const start = s.indexOf('    document.documentElement.toggleAttribute(ACTIVE_ATTRIBUTE, isActive);');
+  const end = s.indexOf('\n}\n', start);
+  if (start < 0 || end < 0) throw Error('Upstream Game Mode changed');
+  s = s.slice(0, start) + `    if (isActive !== wasActive) {
+        wasActive = isActive;
+        document.documentElement.toggleAttribute(ACTIVE_ATTRIBUTE, isActive);
+        pauseScriptAnimations(isActive);
+    }
+    setFrameRate(isActive ? settings.store.frameRate : 0);` + s.slice(end);
+  return replaceRequired(s, '        clearTimeout(trimTimer);', '        wasActive = false;')
+    .replace('caps how often Discord redraws, pauses its animations and gives cached memory back', 'caps how often Discord redraws and pauses its animations');
+}
+
 export function patchProductionSourceMaps(s) {
   s = replaceRequired(s, 'const sourcemap = watch ? "inline" : "external";', 'const sourcemap = watch ? "inline" : false;');
   return replaceRequired(s, 'const sourceMapFooter = s => watch ? "" : `//# sourceMappingURL=endcord://${s}.js.map`;', 'const sourceMapFooter = () => "";');
@@ -73,6 +92,7 @@ export function brand(src, root) {
   edit(path.join(src, 'scripts/build/build.mjs'), s => patchProductionSourceMaps(patchWindowsBuildTarget(s)));
   edit(path.join(src, 'src/main/memoryTrim.ts'), patchTrayMemory);
   edit(path.join(src, 'src/utils/frameLimiter.ts'), patchGameFrameLimiter);
+  edit(path.join(src, 'src/plugins/gameMode.desktop/index.ts'), patchGameMode);
   const settingsCore = path.join(src, 'src/plugins/_core/settings.tsx');
   edit(settingsCore, patchSettingsRegistration);
 
@@ -111,7 +131,9 @@ export function brand(src, root) {
   edit(path.join(src,'src/preload.ts'),s=>patchUpdatePreload(s));
   edit(path.join(src, "src/components/settings/tabs/endcord/index.tsx"), s => replaceRequired(s,
     '{ key: "disableBackgroundMemoryTrim", title: t("Keep caches while Discord is minimized or in the tray"), description: t("By default Endcord frees cached memory a minute after the window is hidden"), restartRequired: true }',
-    '{ key: "nexusBackgroundMemoryTrim", title: "Free cached memory in the tray", description: "Gives Chromium a chance to release cached memory after five minutes in the tray.", restartRequired: true }'));
+    '{ key: "nexusBackgroundMemoryTrim", title: "Free cached memory in the tray", description: "Gives Chromium a chance to release cached memory after two minutes in the tray.", restartRequired: true }'));
+  edit(path.join(src, "src/components/settings/tabs/diagnostics/index.tsx"), s => s.replace(
+    ", pauses its animations and gives cached memory back.", " and pauses its animations."));
   const report = patchSurfaces(src);
   fs.writeFileSync(path.join(root, 'interface-patch-report.txt'), report.join('\n'));
   console.log('NexusCord interface patches applied.');
