@@ -24,7 +24,7 @@ export function patchGeneralSettings(s){
  const card=/^[ \t]*<SpecialCard\s*\r?\n[ \t]*accent="honey"\s*\r?\n[ \t]*title=(?:\{t\("Support Endcord"\)\}|"Upstream credits")[\s\S]*?^[ \t]*\/>[ \t]*\r?\n/m;
  if(card.test(s))s=s.replace(card,'');
  else if(/title=(?:\{t\("Support Endcord"\)\}|"Upstream credits")/.test(s))throw Error('Support card layout changed; cannot safely remove it.');
- return s.replace('v{VERSION} ·','v8.8.0 ·').replace('text={t("View Source Code")}','text="Upstream source code"');
+ return s.replace('v{VERSION} �','v8.8.0 �').replace('text={t("View Source Code")}','text="NexusCord on GitHub"');
 }
 // Keep the existing Theme Studio design model and callbacks; replace presentation only.
 export function patchStudio(s){
@@ -62,9 +62,55 @@ export function patchReleaseModal(s){
  if(!s.includes(before))throw Error('Release modal selection changed');
  return s.replace(before,'release = RELEASES[0]').replace('title={t("What\'s new in Endcord {version}", { version: release.version })}', 'title={`What\'s new in NexusCord ${release.version}`}').replace('t("Endcord updated to {version}", { version: release.version })','`NexusCord updated to ${release.version}`').replace('if (lastSeen !== VERSION) await DataStore.set(LAST_SEEN_KEY, VERSION);','const current = RELEASES[0]?.version;\n    if (!current) return;\n    if (lastSeen !== current) await DataStore.set(LAST_SEEN_KEY, current);').replace('pickUnseenRelease(RELEASES, VERSION, lastSeen, justUpdated)','pickUnseenRelease(RELEASES, current, lastSeen, justUpdated)').replace('compareVersions, pickUnseenRelease','pickUnseenRelease');
 }
+
+export const projectRepo = "https://github.com/zMezo/NexusCord-Mobile";
+export const communityInvite = "https://discord.gg/catunion";
+
+export function patchSupportLinks(source) {
+ const oldInvite = 'const ENDCORD_INVITE_CODE = "endcord";';
+ const oldOpen = "openInviteModal(ENDCORD_INVITE_CODE, ENDCORD_GUILD_ID)";
+ if (!source.includes(oldInvite) || !source.includes(oldOpen)) {
+  throw new Error("Upstream support invite changed");
+ }
+ return source
+  .replace(oldInvite, 'const NEXUS_INVITE_CODE = "' + communityInvite.split("/").pop() + '";')
+  .replace(oldOpen, "openInviteModal(NEXUS_INVITE_CODE)")
+  .replace(/^[ \t]*if \(GuildStore\.getGuild\(ENDCORD_GUILD_ID\)\) return;\r?\n/m, "")
+  .replace("Forms, GuildStore, Parser", "Forms, Parser")
+  .replace(/^[ \t]*promptStar\(\);\r?\n/m, "")
+  .replace(/\/\/ Asks for a GitHub star[\s\S]*?(?=function RunSnippetModal)/, "")
+  .replace(/^import \{ popNotice, showNotice \} from "@api\/Notices";\r?\n/m, "")
+  .replace(/^[ \t]*const STAR_PROMPT_DELAY.*\r?\n/m, "")
+  .replace("ENDCORD_GUILD_ID, REPO_URL, SUPPORT_CHANNEL_ID", "ENDCORD_GUILD_ID, SUPPORT_CHANNEL_ID")
+  .replace("join the Endcord server", "join the NexusCord community")
+  .replace("open the Endcord server invite", "open the NexusCord community invite")
+  .replaceAll("endcord-debug", "nexuscord-debug")
+  .replaceAll("endcord-plugins", "nexuscord-plugins")
+  .replaceAll("Endcord Desktop", "NexusCord Desktop")
+  .replace("Endcord DevBuild", "NexusCord DevBuild")
+  .replace(/(\n\s*)Endcord:/, "$1NexusCord:")
+  .replace(/https:\/\/github\.com\/Endcord\/Endcord\/commit\/\$\{gitHash\}/g, projectRepo)
+  .replace('t("Please do not private message Endcord plugin developers for support!")', '"Please use the NexusCord community for support."')
+  .replace('t("Instead, use the Endcord support channel:")', '"NexusCord community:"')
+  .replace(/Parser\.parse\(.https:\/\/discord\.com\/channels\/[^)]+\)/, 'Parser.parse(' + JSON.stringify(communityInvite) + ')')
+  .replace(/^[ \t]*\{!ChannelStore\.getChannel\(SUPPORT_CHANNEL_ID\).*\r?\n/m, "")
+  .replace("Button, ChannelStore, ConfirmModal", "Button, ConfirmModal");
+}
+
 export function patchSurfaces(src){
  const report=[];
  function apply(rel,fn,required=false){const f=path.join(src,rel);if(!fs.existsSync(f)){if(required)throw Error('Missing interface source: '+rel);report.push('not found: '+rel);return;}const old=fs.readFileSync(f,'utf8'),next=fn(old);if(next!==old){fs.writeFileSync(f,next);report.push('patched: '+rel);}else if(required)throw Error('Interface changed: '+rel);else report.push('no matching presentation: '+rel);}
+ apply('src/plugins/_core/supportHelper.tsx',patchSupportLinks,true);
+ apply('src/components/settings/tabs/plugins/PluginModal.tsx',s=>s
+  .replace(/\{!pluginMeta\.userPlugin && \([\s\S]*?vc-settings-modal-links[\s\S]*?\)\}/,'')
+  .replace(/^import \{ GithubButton \} from "[^"]+";\r?\n/m,'')
+  .replace('Devs, REPO_URL','Devs'));
+ apply('src/utils/constants.ts',s=>s.replace('https://github.com/Endcord/Endcord',projectRepo),true);
+ apply('src/plugins/newPluginsManager/NewPluginsModal.tsx',s=>s.replace(/ <Link[^\n]*Support Endcord on GitHub[^\n]*<\/Link>/,'').replace(/^import \{ Link \} from "[^"]+";\r?\n/m, line => (s.match(/<Link\b/g)?.length === 1 ? '' : line)));
+ apply('src/plugins/endcordToolbox/menu.tsx',s=>s.replace('https://github.com/Endcord/Endcord/releases',projectRepo+'/releases'));
+ apply('src/components/settings/DonateButton.tsx',s=>s.replace('https://github.com/Endcord/Endcord',projectRepo));
+ apply('src/components/settings/tabs/sync/CloudTab.tsx',s=>s.replace(/\{" "\}\{t\(", and the"\)\}\{" "\}<Link href="https:\/\/github\.com\/Endcord\/Endcord">.*?t\("is AGPL 3\.0 licensed so you can host it yourself\."\)\}/, '.'));
+ apply('src/main/updater/http.ts',s=>s.replace('https://github.com/Endcord/Endcord',projectRepo));
  apply('src/utils/i18n/index.ts',patchTranslations,true);
  apply('src/components/EndcordIcons.tsx',patchIcons,true);
  apply('src/components/settings/tabs/plugins/PluginCard.tsx',patchCard,true);
@@ -79,7 +125,7 @@ export function patchSurfaces(src){
  apply('src/components/whatsNew/index.tsx',patchReleaseModal,true);
  apply('src/plugins/themeStudio/design.ts',s=>s.replace('name: "Endcord", design: { accent: "#3d74e0", background: "#10182a", radius: 1, glass: 10, font: "geometric" }','name: "NexusCord", design: { accent: "#287f76", background: "#191c20", radius: 0.85, glass: 0, flat: true, font: "system" }'),true);
  // Suppress the end-of-list popup at its source, including calls from other lists.
- apply('src/components/delight/index.tsx',s=>s.replace(/peek\(t\("you made it to the end! 🐼"\)\);/g,'/* NexusCord: no end-of-list popup */'));
+ apply('src/components/delight/index.tsx',s=>s.replace(/peek\(t\("you made it to the end! ??"\)\);/g,'/* NexusCord: no end-of-list popup */'));
  // Recolor the shared pixel-art mascot into a fox; internal exported names stay stable.
  apply('src/components/settings/SpecialCard.tsx',s=>s.replace(/export const PANDA_ROWS = \[[\s\S]*?\];/,`export const PANDA_ROWS = ${JSON.stringify(['.kk...........kk.','.kKk.........kKk.','.kWWk.......kWWk.','.kWWWkkkkkkkWWWk.','.kWWWWWWWWWWWWWk.','kWWWWWWWWWWWWWWWk','kWWKWWWWWWWWWKWWk','kWWKWWWWWWWWWKWWk','kWWWWWWWWWWWWWWWk','.kWWPPWWWWWPPWWk.','..kPPPPP PPPPPk..'.replace(' ','P'),'...kPPPPKPPPPk...','....kPPKKKPPk....','.....kkPPPkk.....','.......kkk.......','.................'])};`).replace(/export const PANDA_PALETTE = \{[^\n]*\};/,'export const PANDA_PALETTE = { K: "#282828", k: "#9C532C", W: "#E99353", w: "#BB713F", E: "#FFF1D9", P: "#FFF1D9" };').replace(/export const SLEEPING_PANDA_ROWS = [^\n]*;/,'export const SLEEPING_PANDA_ROWS = PANDA_ROWS;'));
  return report;

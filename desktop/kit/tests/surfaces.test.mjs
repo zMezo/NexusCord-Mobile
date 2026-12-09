@@ -18,7 +18,7 @@ test('general settings remove promotional card only',()=>{const input=`const pag
         actions={<button>Donate</button>}
     />
     <Action text={t("View Source Code")} />
-</>;`;const result=patchGeneralSettings(input);assert(!result.includes('Donate'));assert(!result.includes('Support Endcord'));assert(result.includes('Contributions'));assert(result.includes('Upstream source code'));syntax(result);assert.equal(patchGeneralSettings(result),result);});
+</>;`;const result=patchGeneralSettings(input);assert(!result.includes('Donate'));assert(!result.includes('Support Endcord'));assert(result.includes('Contributions'));assert(result.includes('NexusCord on GitHub'));syntax(result);assert.equal(patchGeneralSettings(result),result);});
 test('mascot and performance spacing is scoped to dashboard',()=>{const css=readFileSync(new URL('../ui/NexusDashboard.css',import.meta.url),'utf8');assert.match(css,/\.nexus-dashboard > \.nexus-hero \{ margin-bottom: 16px/);assert.match(css,/\.nexus-mascot > div \{ display: flex; flex-direction: column; gap: 6px/);});
 
 test('Theme Studio uses controlled sliders and preserves actions',()=>{
@@ -28,9 +28,9 @@ test('Theme Studio uses controlled sliders and preserves actions',()=>{
  <Button onClick={exportFile}>Export</Button><ColorField value={design.accent}/><Choices value={design.font}/></section></>;`);
  assert.match(s,/value=\{design.radius\}/);assert.match(s,/value=\{design.glass\}/);assert(!s.includes('initialValue'));assert.match(s,/onClick=\{exportFile\}/);assert.match(s,/<ColorField/);assert.match(s,/<Choices/);syntax(s);
 });
-test('What’s New shows NexusCord release and no upstream advertisement',()=>{
+test('What's New shows NexusCord release and no upstream advertisement',()=>{
  const s=patchReleaseNotes('/* Copyright Endcord */\nexport const RELEASES: Release[] = [{version:"4.1.1",summary:"Endcord GitHub releases"}];');
- assert.match(s,/version: "8.8.6"/);assert(!s.includes('4.1.1'));assert(!s.includes('GitHub releases'));assert.match(s,/Copyright Endcord/);syntax(s);
+ assert.match(s,/version: "8.8.7"/);assert(!s.includes('4.1.1'));assert(!s.includes('GitHub releases'));assert.match(s,/Copyright Endcord/);syntax(s);
  const modal=patchReleaseModal(`function open(release = RELEASES.find(({ version }) => compareVersions(version, VERSION) <= 0)){return <Modal title={t("What's new in Endcord {version}", { version: release.version })}/>;}`);
  assert.match(modal,/release = RELEASES\[0\]/);assert.match(modal,/new in NexusCord/);syntax(modal);
 });

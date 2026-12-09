@@ -89,8 +89,8 @@ function DashboardInner(){
    if(cancel.current||busy)return;
    if(typeof requestAnimationFrame!=="function"||typeof cancelAnimationFrame!=="function"||typeof setTimeout!=="function"||typeof document==="undefined") {setResult("Frame sampling is unavailable in this renderer.");return;}
    if(document.hidden){setResult("Keep Discord visible to measure frame cadence.");return;}
-   setBusy(true);setResult("Sampling…");let last=0,frame=0;const times:number[]=[];let timer:ReturnType<typeof setTimeout>|undefined;let ended=false;
-   const end=(show:boolean)=>{if(ended)return;ended=true;cancelAnimationFrame(frame);if(timer!==undefined)clearTimeout(timer);cancel.current=null;if(!show)return;setBusy(false);if(times.length<2||document.hidden){setResult("Sample incomplete; keep Discord visible.");return;}const avg=times.reduce((a,b)=>a+b,0)/times.length;const sorted=[...times].sort((a,b)=>a-b);setLatest(avg);setResult(`${(1000/avg).toFixed(1)} fps cadence · ${avg.toFixed(1)} ms mean · ${sorted[Math.ceil(sorted.length*.95)-1].toFixed(1)} ms p95 · ${sorted.filter(n=>n>50).length} gaps >50 ms`);};
+   setBusy(true);setResult("Sampling.");let last=0,frame=0;const times:number[]=[];let timer:ReturnType<typeof setTimeout>|undefined;let ended=false;
+   const end=(show:boolean)=>{if(ended)return;ended=true;cancelAnimationFrame(frame);if(timer!==undefined)clearTimeout(timer);cancel.current=null;if(!show)return;setBusy(false);if(times.length<2||document.hidden){setResult("Sample incomplete; keep Discord visible.");return;}const avg=times.reduce((a,b)=>a+b,0)/times.length;const sorted=[...times].sort((a,b)=>a-b);setLatest(avg);setResult(`${(1000/avg).toFixed(1)} fps cadence � ${avg.toFixed(1)} ms mean � ${sorted[Math.ceil(sorted.length*.95)-1].toFixed(1)} ms p95 � ${sorted.filter(n=>n>50).length} gaps >50 ms`);};
    cancel.current=()=>end(false);const tick=(t:number)=>{if(ended)return;if(document.hidden)return end(true);if(last&&t>last)times.push(t-last);last=t;frame=requestAnimationFrame(tick);};timer=setTimeout(()=>end(true),2000);frame=requestAnimationFrame(tick);
  }
 
@@ -99,12 +99,12 @@ function DashboardInner(){
  function star(n:string){const a=favorites.includes(n)?favorites.filter(x=>x!==n):[...favorites,n];setFavorites(a);try{prefStore.setItem("nexus-favorites",JSON.stringify(a));}catch{}}
  async function measureMemory(trimNow=false){if(memBusy)return;setMemBusy(true);try{const api=nativeApi().native;if(trimNow && api?.trimMemory){const freed=await api.trimMemory();setNotice(`Memory trim reported ${freed} MiB freed. A trim can briefly cause stutter.`);}if(api?.getMemoryStats)setMemory(await api.getMemoryStats());else setNotice("Native memory statistics unavailable in this build.");}catch{setNotice("Native memory statistics unavailable.");}finally{setMemBusy(false);}}
  function enablePack(names:string[]){try{const r=applyPluginSet(names,{exact:false});refreshInventory(n=>n+1);setNotice(`${r.turnedOn} enabled. ${r.restartNeeded?"Restart Discord to finish.":"Ready to use."}`);}catch{setNotice("Pack could not be applied. Use the Plugins tab to check individual plugins.");}}
- async function snapshot(){const snapshot={version:"8.8.6",workingSetMiB:memory?.usedMb??null,profile:mode,pluginCount:all.length,enabled:active.length,rendererHeapMiB:heap===undefined?null:Math.round(heap/1048576),frameMeanMs:latest};const text=JSON.stringify(snapshot,null,2);setDiagnosticText(text);setNotice(await safeClipboard(text)?"Diagnostics copied (no account or message data).":"Clipboard unavailable. Select the diagnostic text below to copy it manually.");}
+ async function snapshot(){const snapshot={version:"8.8.7",workingSetMiB:memory?.usedMb??null,profile:mode,pluginCount:all.length,enabled:active.length,rendererHeapMiB:heap===undefined?null:Math.round(heap/1048576),frameMeanMs:latest};const text=JSON.stringify(snapshot,null,2);setDiagnosticText(text);setNotice(await safeClipboard(text)?"Diagnostics copied (no account or message data).":"Clipboard unavailable. Select the diagnostic text below to copy it manually.");}
  async function openFolder(which: 'settings'|'themes'){try{const api=nativeApi();if(which==='settings'&&api.settings?.openFolder) await api.settings.openFolder(); else if(which==='themes'&&api.themes?.openFolder) await api.themes.openFolder(); else setNotice(`${which[0].toUpperCase()+which.slice(1)} folder unavailable.`);}catch{setNotice(`${which[0].toUpperCase()+which.slice(1)} folder unavailable.`);}}
  const pluginCounts={enabled:active.length,total:all.length,nexus:all.filter(n=>n.startsWith('Nexus')).length};
  return <div className="nexus-dashboard">
    <header className="nexus-hero">
-     <div className="nexus-brand-lockup"><div className="nexus-logo-wrap"><NexusLogo width={34} height={34}/></div><div><h1>NexusCord</h1><p>Custom control center / v8.8.6</p></div></div>
+     <div className="nexus-brand-lockup"><div className="nexus-logo-wrap"><NexusLogo width={34} height={34}/></div><div><h1>NexusCord</h1><p>Custom control center / v8.8.7</p></div></div>
      <div className="nexus-mascot"><NexusFox /><div><strong>Nexus Fox</strong><small>Performance and customization</small></div></div>
    </header>
    <nav className="nexus-tabs" aria-label="Control center sections">{[["overview","Overview"],["plugins","Plugins"],["updates","Updates"],["about","About"]].map(([key,label])=><button key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
@@ -125,7 +125,7 @@ function DashboardInner(){
        <p>Renderer bundle startup: {startup===null?"Unavailable":`${startup.toFixed(1)} ms`}</p>
        <div className="nexus-chip-row"><button onClick={()=>{Settings.disableBackgroundMemoryTrim=trimEnabled;setTrimEnabled(!trimEnabled);setNotice("Background memory trim changed. Restart Discord.");}} aria-pressed={trimEnabled}>{trimEnabled?"Disable background memory trim":"Enable background memory trim"}</button><button aria-pressed={compact} onClick={toggleCompact}>{compact?"Disable compact reading":"Enable compact reading"}</button></div>
        <small>JS heap is not total RAM. Frame cadence is not GPU FPS. Bundle timing is not full Discord launch time.</small>
-       {memory&&<p>Native trim count: {memory.trims} · cumulative reported freed: {memory.freedMb} MiB.</p>}
+       {memory&&<p>Native trim count: {memory.trims} � cumulative reported freed: {memory.freedMb} MiB.</p>}
      </section>
    </>}
    {tab==="plugins" && <section>
@@ -134,7 +134,7 @@ function DashboardInner(){
      <div className="nexus-chip-row">{["enabled","all","disabled","nexus","favorites"].map(s=><button key={s} aria-pressed={scope===s} onClick={()=>{setScope(s);setLimit(40);}}>{s}</button>)}</div>
      <div className="nexus-chip-row"><button onClick={()=>enablePack(["NexusDraftLens","NexusTextBudget","NexusTextDelta","NexusChecklist"])}>Writing toolkit</button><button onClick={()=>enablePack(["NexusFramePulse","NexusReadingLane"])}>Performance toolkit</button><button onClick={()=>enablePack(["NexusJsonCheck","NexusNumberStats","NexusDuration","NexusLineFilter"])}>Utility toolkit</button></div>
      <input aria-label="Filter plugins" placeholder="Filter plugins" value={filter} onChange={e=>{setFilter(e.target.value);setLimit(40);}}/>
-     <div className="nexus-list">{visible.slice(0,limit).map(n=><div key={n}><span>{nexusDisplayName(n)}</span><small>{Settings?.plugins?.[n]?.enabled?"Enabled":"Disabled"}</small><button aria-label={`${favorites.includes(n)?"Unfavorite":"Favorite"} ${n}`} aria-pressed={favorites.includes(n)} onClick={()=>star(n)}>{favorites.includes(n)?"★":"☆"}</button></div>)}</div>
+     <div className="nexus-list">{visible.slice(0,limit).map(n=><div key={n}><span>{nexusDisplayName(n)}</span><small>{Settings?.plugins?.[n]?.enabled?"Enabled":"Disabled"}</small><button aria-label={`${favorites.includes(n)?"Unfavorite":"Favorite"} ${n}`} aria-pressed={favorites.includes(n)} onClick={()=>star(n)}>{favorites.includes(n)?"?":"?"}</button></div>)}</div>
      <p>{Math.min(limit,visible.length)} of {visible.length} matching plugins</p>
      {visible.length>limit&&<button onClick={()=>setLimit(n=>n+40)}>Show 40 more</button>}
    </section>}
@@ -144,7 +144,7 @@ function DashboardInner(){
      <ErrorBoundary noop><NexusTeam /></ErrorBoundary>
      <p>Use Updates to check for signed NexusCord releases. The installer remains available for repair and uninstall. Automatic upstream replacement is disabled.</p>
      <div className="nexus-chip-row"><button onClick={()=>openFolder('settings')}>Open settings folder</button><button onClick={()=>openFolder('themes')}>Open themes folder</button></div>
-     <p>GPL-3.0-or-later · Based on Endcord, with Vencord and Equicord contributions. Not affiliated with Discord.</p>
+     <p>GPL-3.0-or-later � Based on Endcord, with Vencord and Equicord contributions. Not affiliated with Discord.</p>
    </section>}
    {diagnosticText&&<section><h2>Diagnostic report</h2><textarea aria-label="Diagnostic report" className="nexus-diagnostic-text" readOnly value={diagnosticText} rows={8} onFocus={e=>e.currentTarget.select()}/><button onClick={()=>setDiagnosticText("")}>Close report</button></section>}<p role="status" aria-live="polite">{notice}</p>
  </div>;

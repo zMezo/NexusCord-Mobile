@@ -5,7 +5,7 @@ import { mkdtemp, writeFile, rm, mkdir, appendFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readRelease, newer, verifyExe, MAX_EXE } from "./NexusUpdateVerify";
 import { updateTrust } from "./NexusUpdateTrust";
-const CURRENT="8.8.6";
+const CURRENT="8.8.7";
 const base=`https://raw.githubusercontent.com/${updateTrust.repo}/main/release/`;
 let pending:Promise<string>|undefined;
 let staged:string|undefined;
@@ -35,7 +35,7 @@ async function stageUpdate(){
  if(staged)return "Verified update downloaded. Fully exit Discord to install automatically.";
  const m=await release();
  if(!newer(m.version,CURRENT)){report("Already up to date.");return status;}
- report("Downloading verified update "+m.version+"…");
+ report("Downloading verified update "+m.version+".");
  const data=await bytes(m.file,Math.min(MAX_EXE,m.size));verifyExe(data,m);
  const dir=await mkdtemp(join(app.getPath("temp"),"NexusCord-update-"));
  try{

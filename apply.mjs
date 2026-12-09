@@ -29,6 +29,11 @@ export function patchI18n(s){
  const block=s.slice(start,end);
  return s.slice(0,start)+required(block,'return out;','return /Endcord Classic|copyright|licen[cs]e|attribution|contributor|upstream|based on|fork of|https?:\\/\\//i.test(text) ? out : out.replace(/Endcord/g, "NexusCord");','translation return')+s.slice(end);
 }
+export function patchCommunityLinks(source, releaseRepo) {
+ source = required(source, '"https://discord.gg/endcord"', '"https://discord.gg/catunion"', 'community invite');
+ return required(source, '"https://github.com/Endcord/endcord-mobile/tree/next"',
+  JSON.stringify('https://github.com/' + releaseRepo), 'project repository');
+}
 export function patchTabs(s){
  return required(s,'? t("Community plugins") : name;','? t("Community plugins") : name.replace(/Endcord/g, "NexusCord");','settings section title')
  .replaceAll('useTitle: row.title,','useTitle: () => row.title().replace(/Endcord/g, "NexusCord"),')
@@ -85,6 +90,19 @@ export function apply(root,releaseRepo){
   if(/[/\\]res[/\\]values[^/\\]*[/\\].*\.xml$/.test(rel))edit(rel,androidResources);
  }
  edit('android/loader/app/src/main/AndroidManifest.xml',s=>s.replace('Endcord for the current Discord Android app: loads the Endcord bundle and its plugins into Discord. Based on Revenge.','NexusCord for the current Discord Android app: loads the NexusCord bundle and its plugins into Discord. Based on Revenge.'));
+ edit('bundle/src/lib/utils/constants.ts',s=>patchCommunityLinks(s,releaseRepo));
+ edit('bundle/src/core/ui/settings/pages/Plugins/index.tsx',s=>s
+  .replace(/^[ \t]*<Button[^\n]*openSafeLink\(CLASSIC_URL\)[^\n]*\r?\n/m,'')
+  .replace('BUNNY_PROXY_PREFIX, CLASSIC_URL, VD_PROXY_PREFIX','BUNNY_PROXY_PREFIX, VD_PROXY_PREFIX')
+  .replace(/^import \{ openSafeLink \} from "@lib\/utils\/externalLinks";\r?\n/m,'')
+  .replace(/Aliucord plugins only work on the older Discord[^"]+/, "Aliucord plugins require an older Discord version. NexusCord supports plugins for current Discord."));
+ edit('android/installer/app/src/main/java/app/revenge/manager/ui/screen/home/HomeScreen.kt',s=>{
+  const editionState = /        \/\/ Endcord on the current Discord[\s\S]*?(?=        \/\/ == Dialogs ==)/;
+  const editionPicker = /                    EditionPicker\([\s\S]*?                    \} else \{/;
+  if (!editionState.test(s) || !editionPicker.test(s)) throw Error('Upstream installer edition picker changed');
+  return s.replace(editionState,'').replace(editionPicker,'                    run {')
+   .replace(/^[ \t]*viewModel\.refreshClassic\(\)\r?\n/m,'');
+ });
  edit('bundle/src/core/i18n/index.ts',patchI18n);
  edit('bundle/src/lib/addons/plugins/index.ts',patchPrivacyRestart);
  edit('bundle/src/lib/ui/settings/patches/tabs.tsx',patchTabs);

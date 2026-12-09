@@ -16,7 +16,7 @@ const work = join(root, 'upstream');
 const src = join(work, 'Endcord');
 const win = process.platform === 'win32';
 const action = process.argv[2] ?? 'build';
-const RELEASE = '8.8.6';
+const RELEASE = '8.8.7';
 const verifyRelease = dir => verifyDist(dir, RELEASE);
 function run(bin, args, cwd = root, capture = false) {
     const result = spawnSync(bin, args, { cwd, windowsHide: true, shell: win && bin === 'pnpm', encoding: 'utf8', stdio: ['ignore','pipe','pipe'], maxBuffer: 64*1024*1024 });
