@@ -18,7 +18,7 @@ export function verifyDist(dist, expectedRelease) {
     if (!expectedRelease) return /(?:Custom )?control center \/ v(?:7|8)(?:\b|\.)/i.test(text);
     return Array.from(text.matchAll(/control center \/ v(\d+(?:\.\d+)+)/gi)).some(m=>m[1]===expectedRelease);
   };
-  const checkCore = ['8.8.1','8.8.4','8.8.5','8.8.6','8.8.7'].includes(expectedRelease);
+  const checkCore = ['8.8.1','8.8.4','8.8.5','8.8.6','8.8.7','8.8.8'].includes(expectedRelease);
   const markers = ['1516829061727649953','1050356793219493968','588018851812212779','nexus-owner-identity','nexus-owner-popout','nexusAccountPopout','nexus-team-person'];
   const remaining = new Set(checkCore ? markers : []);
   const collect = text => { for (const marker of remaining) if(text.includes(marker))remaining.delete(marker); };
@@ -59,7 +59,7 @@ async function ask(q){const r=createInterface({input:process.stdin,output:proces
 export async function nexusInstall(dist,uninstall=false,automatic=false){
   if(process.platform!=='win32'||!process.env.LOCALAPPDATA||!process.env.APPDATA)throw Error('Windows desktop only.');
   assertClosed(); const plans=scanWindows(process.env.LOCALAPPDATA);
-  console.log('\nNexusCord Installer v8.8.7\n');
+  console.log('\nNexusCord Installer v8.8.8\n');
   if(uninstall){const own=plans.filter(p=>p.channel==='Discord'&&p.mods.includes('NexusCord')&&!p.warning&&p.mods.every(m=>m==='NexusCord'));if(!own.length)throw Error('No recognized NexusCord injection in Discord Stable.');if(!/^y(es)?$/i.test(await ask('Remove NexusCord from Discord Stable? [y/N] ')))return;assertClosed();detach(own);console.log('NexusCord removed. Settings retained.');return;}
   verifyDist(dist);
   const target=newestStable(plans);

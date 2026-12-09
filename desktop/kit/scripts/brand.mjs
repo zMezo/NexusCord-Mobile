@@ -31,7 +31,7 @@ export function patchSettingsRegistration(s) {
   const marker = '            buildEntry({\n                key: "endcord_plugins",';
   if (!s.includes('key: "nexus_performance"')) s = replaceRequired(s, marker, '            buildEntry({ key: "nexus_performance", title: "Performance Center", Component: NexusDashboard, Icon: NexusLogo }),\n' + marker);
   s = s.replace(/^[ \t]*!IS_STANDALONE && PatchHelperTab && buildEntry\(\{\s*key: "endcord_patch_helper",[\s\S]*?^[ \t]*\}\),[ \t]*\r?\n/m, "");
-  return s.replace("`Endcord ${gitHash}${additionalInfo}`", "`NexusCord v8.8.7 (${gitHash})${additionalInfo}`");
+  return s.replace("`Endcord ${gitHash}${additionalInfo}`", "`NexusCord v8.8.8 (${gitHash})${additionalInfo}`");
 }
 // This kit builds the Windows Discord runtime even when CI runs on Linux.
 // Upstream folds process.platform into the bundle, so target Windows explicitly.
@@ -54,7 +54,6 @@ export function brand(src, root) {
   });
 
   const ipc = path.join(src, 'src/main/ipcMain.ts');
-  if (fs.existsSync(ipc)) edit(ipc, s => s.replace('Endcord QuickCSS Editor', 'NexusCord QuickCSS Editor'));
 
   const settingsApi = path.join(src, 'src/api/Settings.ts');
   edit(settingsApi, s => s

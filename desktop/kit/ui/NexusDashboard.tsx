@@ -99,12 +99,12 @@ function DashboardInner(){
  function star(n:string){const a=favorites.includes(n)?favorites.filter(x=>x!==n):[...favorites,n];setFavorites(a);try{prefStore.setItem("nexus-favorites",JSON.stringify(a));}catch{}}
  async function measureMemory(trimNow=false){if(memBusy)return;setMemBusy(true);try{const api=nativeApi().native;if(trimNow && api?.trimMemory){const freed=await api.trimMemory();setNotice(`Memory trim reported ${freed} MiB freed. A trim can briefly cause stutter.`);}if(api?.getMemoryStats)setMemory(await api.getMemoryStats());else setNotice("Native memory statistics unavailable in this build.");}catch{setNotice("Native memory statistics unavailable.");}finally{setMemBusy(false);}}
  function enablePack(names:string[]){try{const r=applyPluginSet(names,{exact:false});refreshInventory(n=>n+1);setNotice(`${r.turnedOn} enabled. ${r.restartNeeded?"Restart Discord to finish.":"Ready to use."}`);}catch{setNotice("Pack could not be applied. Use the Plugins tab to check individual plugins.");}}
- async function snapshot(){const snapshot={version:"8.8.7",workingSetMiB:memory?.usedMb??null,profile:mode,pluginCount:all.length,enabled:active.length,rendererHeapMiB:heap===undefined?null:Math.round(heap/1048576),frameMeanMs:latest};const text=JSON.stringify(snapshot,null,2);setDiagnosticText(text);setNotice(await safeClipboard(text)?"Diagnostics copied (no account or message data).":"Clipboard unavailable. Select the diagnostic text below to copy it manually.");}
+ async function snapshot(){const snapshot={version:"8.8.8",workingSetMiB:memory?.usedMb??null,profile:mode,pluginCount:all.length,enabled:active.length,rendererHeapMiB:heap===undefined?null:Math.round(heap/1048576),frameMeanMs:latest};const text=JSON.stringify(snapshot,null,2);setDiagnosticText(text);setNotice(await safeClipboard(text)?"Diagnostics copied (no account or message data).":"Clipboard unavailable. Select the diagnostic text below to copy it manually.");}
  async function openFolder(which: 'settings'|'themes'){try{const api=nativeApi();if(which==='settings'&&api.settings?.openFolder) await api.settings.openFolder(); else if(which==='themes'&&api.themes?.openFolder) await api.themes.openFolder(); else setNotice(`${which[0].toUpperCase()+which.slice(1)} folder unavailable.`);}catch{setNotice(`${which[0].toUpperCase()+which.slice(1)} folder unavailable.`);}}
  const pluginCounts={enabled:active.length,total:all.length,nexus:all.filter(n=>n.startsWith('Nexus')).length};
  return <div className="nexus-dashboard">
    <header className="nexus-hero">
-     <div className="nexus-brand-lockup"><div className="nexus-logo-wrap"><NexusLogo width={34} height={34}/></div><div><h1>NexusCord</h1><p>Custom control center / v8.8.7</p></div></div>
+     <div className="nexus-brand-lockup"><div className="nexus-logo-wrap"><NexusLogo width={34} height={34}/></div><div><h1>NexusCord</h1><p>Custom control center / v8.8.8</p></div></div>
      <div className="nexus-mascot"><NexusFox /><div><strong>Nexus Fox</strong><small>Performance and customization</small></div></div>
    </header>
    <nav className="nexus-tabs" aria-label="Control center sections">{[["overview","Overview"],["plugins","Plugins"],["updates","Updates"],["about","About"]].map(([key,label])=><button key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
@@ -144,7 +144,7 @@ function DashboardInner(){
      <ErrorBoundary noop><NexusTeam /></ErrorBoundary>
      <p>Use Updates to check for signed NexusCord releases. The installer remains available for repair and uninstall. Automatic upstream replacement is disabled.</p>
      <div className="nexus-chip-row"><button onClick={()=>openFolder('settings')}>Open settings folder</button><button onClick={()=>openFolder('themes')}>Open themes folder</button></div>
-     <p>GPL-3.0-or-later � Based on Endcord, with Vencord and Equicord contributions. Not affiliated with Discord.</p>
+     <p>GPL-3.0-or-later. Not affiliated with Discord.</p>
    </section>}
    {diagnosticText&&<section><h2>Diagnostic report</h2><textarea aria-label="Diagnostic report" className="nexus-diagnostic-text" readOnly value={diagnosticText} rows={8} onFocus={e=>e.currentTarget.select()}/><button onClick={()=>setDiagnosticText("")}>Close report</button></section>}<p role="status" aria-live="polite">{notice}</p>
  </div>;

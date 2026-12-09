@@ -150,7 +150,7 @@ function DashboardInner(){
      <ErrorBoundary noop><NexusTeam /></ErrorBoundary>
      <p>Browser edition. Use the signed Full Web updater, or manually reload a newer unpacked build.</p>
      
-     <p>GPL-3.0-or-later · Based on Endcord, with Vencord and Equicord contributions. Not affiliated with Discord.</p>
+     <p>GPL-3.0-or-later. Not affiliated with Discord.</p>
    </section>}
    {diagnosticText&&<section><h2>Diagnostic report</h2><textarea aria-label="Diagnostic report" className="nexus-diagnostic-text" readOnly value={diagnosticText} rows={8} onFocus={e=>e.currentTarget.select()}/><button onClick={()=>setDiagnosticText("")}>Close report</button></section>}<p role="status" aria-live="polite">{notice}</p>
  </div>;

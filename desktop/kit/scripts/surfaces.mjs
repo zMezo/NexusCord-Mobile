@@ -24,7 +24,7 @@ export function patchGeneralSettings(s){
  const card=/^[ \t]*<SpecialCard\s*\r?\n[ \t]*accent="honey"\s*\r?\n[ \t]*title=(?:\{t\("Support Endcord"\)\}|"Upstream credits")[\s\S]*?^[ \t]*\/>[ \t]*\r?\n/m;
  if(card.test(s))s=s.replace(card,'');
  else if(/title=(?:\{t\("Support Endcord"\)\}|"Upstream credits")/.test(s))throw Error('Support card layout changed; cannot safely remove it.');
- return s.replace('v{VERSION} �','v8.8.7 �').replace('text={t("View Source Code")}','text="NexusCord on GitHub"');
+ return s.replace('v{VERSION} �','v8.8.8 �').replace('text={t("View Source Code")}','text="NexusCord on GitHub"').replace(/openExternal\(REPO_URL\)/g,'openExternal('+JSON.stringify(projectRepo)+')').replace('IS_WINDOWS, REPO_URL','IS_WINDOWS');
 }
 // Keep the existing Theme Studio design model and callbacks; replace presentation only.
 export function patchStudio(s){
@@ -44,7 +44,7 @@ export function patchReleaseNotes(s){
  const at=s.indexOf(anchor);
  if(at<0)throw Error('Release notes source changed');
  return s.slice(0,at)+`export const RELEASES: Release[] = [
-  { version: "8.8.7", summary: "Signed NexusCord update channel.", highlights: [
+  { version: "8.8.8", summary: "Signed NexusCord update channel.", highlights: [
     { Icon: SlidersIcon, title: "NexusCord Updates", description: "Check for publisher-signed Windows releases from Performance Center. Existing settings stay in place." },
     { Icon: SlidersIcon, title: "Faster navigation", description: "Core navigation styles shorten visual transitions. No plugin to enable, no extra message requests." },
     { Icon: SparkleIcon, title: "Owner recognition", description: "A built-in ID-checked profile section identifies the three project owners, independent of custom badges." },
@@ -109,7 +109,14 @@ export function patchSurfaces(src){
  apply('src/plugins/newPluginsManager/NewPluginsModal.tsx',s=>s.replace(/ <Link[^\n]*Support Endcord on GitHub[^\n]*<\/Link>/,'').replace(/^import \{ Link \} from "[^"]+";\r?\n/m, line => (s.match(/<Link\b/g)?.length === 1 ? '' : line)));
  apply('src/plugins/endcordToolbox/menu.tsx',s=>s.replace('https://github.com/Endcord/Endcord/releases',projectRepo+'/releases'));
  apply('src/components/settings/DonateButton.tsx',s=>s.replace('https://github.com/Endcord/Endcord',projectRepo));
- apply('src/components/settings/tabs/sync/CloudTab.tsx',s=>s.replace(/\{" "\}\{t\(", and the"\)\}\{" "\}<Link href="https:\/\/github\.com\/Endcord\/Endcord">.*?t\("is AGPL 3\.0 licensed so you can host it yourself\."\)\}/, '.'));
+ apply('src/components/settings/tabs/sync/CloudTab.tsx',s=>s.replace(/\{t\(", and the"\)\}\{" "\}<Link href="https:\/\/github\.com\/Endcord\/Endcord">[^\n]*?<\/Link>\{" "\}\{t\("is AGPL 3\.0 licensed so you can host it yourself\."\)\}/, '.'));
+ apply('src/main/monacoWin.html',s=>s.replace('<title>Endcord QuickCSS Editor</title>','<title>NexusCord QuickCSS Editor</title>'),true);
+ apply('browser/monacoWin.html',s=>s.replace('<title>Endcord QuickCSS Editor</title>','<title>NexusCord QuickCSS Editor</title>'),true);
+ apply('src/main/ipcMain.ts',s=>s.replace('Endcord QuickCSS Editor','NexusCord QuickCSS Editor'),true);
+ apply('browser/EndcordNativeStub.ts',s=>s.replace('https://github.com/Endcord/Endcord',projectRepo),true);
+ apply('src/main/utils/extensions.ts',s=>s.replace(' ~ Endcord (https://github.com/Endcord/Endcord)',' ~ NexusCord ('+projectRepo+')'));
+ apply('src/components/shortcuts/index.tsx',s=>s.replace('title: "Endcord",','title: "NexusCord",'));
+ apply('src/plugins/keyboardNavigation/commands.tsx',s=>s.replace('label: "Open Endcord tab"','label: "Open NexusCord tab"').replaceAll('registrar: "Endcord"','registrar: "NexusCord"'));
  apply('src/main/updater/http.ts',s=>s.replace('https://github.com/Endcord/Endcord',projectRepo));
  apply('src/utils/i18n/index.ts',patchTranslations,true);
  apply('src/components/EndcordIcons.tsx',patchIcons,true);
@@ -118,7 +125,7 @@ export function patchSurfaces(src){
  apply('src/components/settings/tabs/plugins/PluginModal.tsx',s=>s.replace(/>\{plugin\.name\}</g,`>{(${displayExpression})(plugin.name)}<`).replace(/title=\{plugin\.name\}/g,`title={(${displayExpression})(plugin.name)}`));
  apply('src/components/settings/tabs/diagnostics/index.tsx',s=>s.replace(/>\{row\.name\}</g,`>{(${displayExpression})(row.name)}<`).replace(/>\{name\}</g,`>{(${displayExpression})(name)}<`));
  apply('src/plugins/endcordToolbox/index.tsx',s=>s.replace('tooltip={isShown ? null : "Endcord"}', 'tooltip={isShown ? null : "NexusCord"}'),true);
- apply('src/plugins/endcordToolbox/ControlCenter.tsx',s=>s.replace('>{VERSION}</button>','>8.8.7</button>'));
+ apply('src/plugins/endcordToolbox/ControlCenter.tsx',s=>s.replace('>{VERSION}</button>','>8.8.8</button>'));
  apply('src/components/settings/tabs/endcord/index.tsx',patchGeneralSettings,true);
  apply('src/plugins/themeStudio/StudioTab.tsx',patchStudio,true);
  apply('src/components/whatsNew/releases.ts',patchReleaseNotes,true);
