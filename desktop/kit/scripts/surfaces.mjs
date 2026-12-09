@@ -102,7 +102,7 @@ export function patchSurfaces(src){
  function apply(rel,fn,required=false){const f=path.join(src,rel);if(!fs.existsSync(f)){if(required)throw Error('Missing interface source: '+rel);report.push('not found: '+rel);return;}const old=fs.readFileSync(f,'utf8'),next=fn(old);if(next!==old){fs.writeFileSync(f,next);report.push('patched: '+rel);}else if(required)throw Error('Interface changed: '+rel);else report.push('no matching presentation: '+rel);}
  apply('src/plugins/_core/supportHelper.tsx',patchSupportLinks,true);
  apply('src/components/settings/tabs/plugins/PluginModal.tsx',s=>s
-  .replace(/\{!pluginMeta\.userPlugin && \([\s\S]*?vc-settings-modal-links[\s\S]*?\)\}/,'')
+  .replace(/\{!pluginMeta\.userPlugin && \([\s\S]*?vc-settings-modal-links[\s\S]*?<\/div>\s*\)\}/,'')
   .replace(/^import \{ GithubButton \} from "[^"]+";\r?\n/m,'')
   .replace('Devs, REPO_URL','Devs'));
  apply('src/utils/constants.ts',s=>s.replace('https://github.com/Endcord/Endcord',projectRepo),true);
