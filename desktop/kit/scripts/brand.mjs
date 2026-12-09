@@ -31,7 +31,7 @@ export function patchSettingsRegistration(s) {
   const marker = '            buildEntry({\n                key: "endcord_plugins",';
   if (!s.includes('key: "nexus_performance"')) s = replaceRequired(s, marker, '            buildEntry({ key: "nexus_performance", title: "Performance Center", Component: NexusDashboard, Icon: NexusLogo }),\n' + marker);
   s = s.replace(/^[ \t]*!IS_STANDALONE && PatchHelperTab && buildEntry\(\{\s*key: "endcord_patch_helper",[\s\S]*?^[ \t]*\}\),[ \t]*\r?\n/m, "");
-  return s.replace("`Endcord ${gitHash}${additionalInfo}`", "`NexusCord v8.8.10 (${gitHash})${additionalInfo}`");
+  return s.replace("`Endcord ${gitHash}${additionalInfo}`", "`NexusCord v8.8.11 (${gitHash})${additionalInfo}`");
 }
 // This kit builds the Windows Discord runtime even when CI runs on Linux.
 // Upstream folds process.platform into the bundle, so target Windows explicitly.
@@ -50,13 +50,18 @@ export function brand(src, root) {
       const line = `disabledFeatures.add("${feature}");`;
       s = replaceRequired(s, line, `if (process.env.NEXUS_ECO_MODE !== "1") ${line}`);
     }
-    return s;
+    return replaceRequired(s, "!settings.disableBackgroundMemoryTrim", "settings.nexusBackgroundMemoryTrim === true");
   });
+
+  edit(path.join(src, "src/main/index.ts"), s => replaceRequired(s,
+    "!RendererSettings.store.disableBackgroundMemoryTrim", "RendererSettings.store.nexusBackgroundMemoryTrim === true"));
 
   const ipc = path.join(src, 'src/main/ipcMain.ts');
 
   const settingsApi = path.join(src, 'src/api/Settings.ts');
-  edit(settingsApi, s => s
+  edit(settingsApi, s => replaceRequired(
+    replaceRequired(s, "disableBackgroundMemoryTrim: boolean;", "nexusBackgroundMemoryTrim: boolean;"),
+    "disableBackgroundMemoryTrim: false,", "nexusBackgroundMemoryTrim: false,")
     .replace('pandaVisits: true,', 'pandaVisits: false,')
     .replace('hideContributorBadge: false,', 'hideContributorBadge: true,')
     .replace('autoUpdate: true,', 'autoUpdate: false,')
@@ -71,6 +76,9 @@ export function brand(src, root) {
   fs.copyFileSync(path.join(root,'ui/NexusUpdatePanel.tsx'),path.join(src,'src/components/NexusUpdatePanel.tsx'));
   edit(ipc,s=>'import "./NexusUpdateMain";\n'+s);
   edit(path.join(src,'src/preload.ts'),s=>patchUpdatePreload(s));
+  edit(path.join(src, "src/components/settings/tabs/endcord/index.tsx"), s => replaceRequired(s,
+    '{ key: "disableBackgroundMemoryTrim", title: t("Keep caches while Discord is minimized or in the tray"), description: t("By default Endcord frees cached memory a minute after the window is hidden"), restartRequired: true }',
+    '{ key: "nexusBackgroundMemoryTrim", title: "Free cached memory in the tray", description: "Uses less memory while hidden. Restoring Discord may take longer.", restartRequired: true }'));
   const report = patchSurfaces(src);
   fs.writeFileSync(path.join(root, 'interface-patch-report.txt'), report.join('\n'));
   console.log('NexusCord interface patches applied.');

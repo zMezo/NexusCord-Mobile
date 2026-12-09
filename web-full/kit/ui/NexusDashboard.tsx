@@ -62,7 +62,7 @@ function DashboardInner(){
  const [filter,setFilter]=React.useState("");
  const [notice,setNotice]=React.useState("");
  const [diagnosticText,setDiagnosticText]=React.useState("");
- const [,refreshInventory]=React.useState(0);
+ const [inventoryRevision,refreshInventory]=React.useState(0);
  const [mode,setMode]=React.useState(()=>prefStore.getItem("nexus-performance-profile")||"balanced");
  const [scope,setScope]=React.useState("all");
  const [preview,setPreview]=React.useState("");
@@ -70,24 +70,33 @@ function DashboardInner(){
  const [baseline,setBaseline]=React.useState<number|null>(()=>{try{const v=Number(prefStore.getItem("nexus-frame-baseline"));return v>0&&Number.isFinite(v)?v:null;}catch{return null;}});
  const [limit,setLimit]=React.useState(40);
  const [compact,setCompact]=React.useState(()=>prefStore.getItem("nexus-compact") === "1");
- const [trimEnabled,setTrimEnabled]=React.useState(()=>!Settings?.disableBackgroundMemoryTrim);
  const cancel=React.useRef<null|(()=>void)>(null);
  React.useEffect(()=>()=>cancel.current?.(),[]);
  React.useEffect(()=>{let alive=true;void loadPreferences().then(()=>{if(!alive)return;setMode(prefStore.getItem("nexus-performance-profile")||"balanced");setCompact(prefStore.getItem("nexus-compact")==="1");const b=Number(prefStore.getItem("nexus-frame-baseline"));setBaseline(b>0&&Number.isFinite(b)?b:null);try{const a=JSON.parse(prefStore.getItem("nexus-favorites")||"[]");if(Array.isArray(a))setFavorites(a.filter(x=>typeof x==="string"));}catch{}});return()=>{alive=false;};},[]);
- const all=React.useMemo(()=>Object.keys(plugins ?? {}).sort((a,b)=>a.localeCompare(b)),[]);
- const active=all.filter(n=>Settings?.plugins?.[n]?.enabled);
- const activeSet=new Set(active);
+ const inventory=React.useMemo(()=>Object.keys(plugins ?? {}).sort((a,b)=>a.localeCompare(b)).map(name=>({
+   name,
+   searchText:[name,nexusDisplayName(name),plugins[name]?.description].join(" ").toLowerCase()
+ })),[inventoryRevision]);
+ const all=React.useMemo(()=>inventory.map(entry=>entry.name),[inventory]);
+ const enabledKey=all.filter(name=>Settings?.plugins?.[name]?.enabled).join("\n");
+ const active=React.useMemo(()=>enabledKey ? enabledKey.split("\n") : [],[enabledKey]);
+ const activeSet=React.useMemo(()=>new Set(active),[active]);
  const visible=React.useMemo(()=>{
-   const pool=((scope==="all"||scope==="previews")?all:scope==="nexus"?all.filter(n=>n.startsWith("Nexus")):scope==="favorites"?all.filter(n=>favorites.includes(n)):scope==="disabled"?all.filter(n=>!activeSet.has(n)):active);
+   if(tab!=="plugins")return [];
    const words=filter.toLowerCase().split(/\s+/).filter(Boolean);
    const saved=new Set(favorites);
-   return pool.filter(n=>{
-     if(scope==="previews"&&!hasNexusPreview(n))return false;
-     if(!words.length)return true;
-     const text=[n,nexusDisplayName(n),plugins[n]?.description].join(" ").toLowerCase();
-     return words.every(word=>text.includes(word));
-   }).sort((a,b)=>Number(saved.has(b))-Number(saved.has(a)));
- },[scope,all,favorites,activeSet,filter]);
+   const pinned:string[]=[], remaining:string[]=[];
+   for(const {name,searchText} of inventory){
+     if(scope==="previews"&&!hasNexusPreview(name))continue;
+     if(scope==="nexus"&&!name.startsWith("Nexus"))continue;
+     if(scope==="favorites"&&!saved.has(name))continue;
+     if(scope==="disabled"&&activeSet.has(name))continue;
+     if(scope==="enabled"&&!activeSet.has(name))continue;
+     if(!words.every(word=>searchText.includes(word)))continue;
+     (saved.has(name)?pinned:remaining).push(name);
+   }
+   return pinned.concat(remaining);
+ },[tab,scope,inventory,favorites,activeSet,filter]);
  const starts=globalThis.performance?.getEntriesByName?.("endcord:renderer:start") ?? [];
  const ends=globalThis.performance?.getEntriesByName?.("endcord:renderer:end") ?? [];
  const startup=starts.length&&ends.length?Math.max(0,ends[0].startTime-starts[0].startTime):null;

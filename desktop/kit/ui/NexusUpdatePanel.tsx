@@ -22,7 +22,7 @@ export function NexusUpdatePanel(){
  return <section aria-busy={!!busy}>
    <h2>NexusCord Updates</h2>
    <p role="status"><strong>{busy||error||(info?.staged?"Ready to install":info?.available?"Update available":info?"Up to date":"Checking for updates…")}</strong></p>
-   <p>Installed version: {info?.current??"8.8.10"}{info&&<> · Latest verified version: {info.latest}</>}</p>
+   <p>Installed version: {info?.current??"8.8.11"}{info&&<> · Latest verified version: {info.latest}</>}</p>
    {info?.notes&&<p>{info.notes}</p>}
    {info?.staged?<p>Right-click Discord in the Windows system tray and choose Quit Discord. Allow the installer to finish, then reopen Discord and check the installed version.</p>:
    <small>Updates download at launch or on request and install when Discord fully exits.</small>}

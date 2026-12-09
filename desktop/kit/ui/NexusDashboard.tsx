@@ -62,7 +62,7 @@ function DashboardInner(){
  const [filter,setFilter]=React.useState("");
  const [notice,setNotice]=React.useState("");
  const [diagnosticText,setDiagnosticText]=React.useState("");
- const [,refreshInventory]=React.useState(0);
+ const [inventoryRevision,refreshInventory]=React.useState(0);
  const [mode,setMode]=React.useState(()=>prefStore.getItem("nexus-performance-profile")||"balanced");
  const [scope,setScope]=React.useState("all");
  const [preview,setPreview]=React.useState("");
@@ -70,24 +70,34 @@ function DashboardInner(){
  const [baseline,setBaseline]=React.useState<number|null>(()=>{try{const v=Number(prefStore.getItem("nexus-frame-baseline"));return v>0&&Number.isFinite(v)?v:null;}catch{return null;}});
  const [limit,setLimit]=React.useState(40);
  const [compact,setCompact]=React.useState(()=>prefStore.getItem("nexus-compact") === "1");
- const [trimEnabled,setTrimEnabled]=React.useState(()=>!Settings?.disableBackgroundMemoryTrim);
+ const [trimEnabled,setTrimEnabled]=React.useState(()=>Settings?.nexusBackgroundMemoryTrim===true);
  const cancel=React.useRef<null|(()=>void)>(null);
  React.useEffect(()=>()=>cancel.current?.(),[]);
  React.useEffect(()=>{let alive=true;void loadPreferences().then(()=>{if(!alive)return;setMode(prefStore.getItem("nexus-performance-profile")||"balanced");setCompact(prefStore.getItem("nexus-compact")==="1");const b=Number(prefStore.getItem("nexus-frame-baseline"));setBaseline(b>0&&Number.isFinite(b)?b:null);try{const a=JSON.parse(prefStore.getItem("nexus-favorites")||"[]");if(Array.isArray(a))setFavorites(a.filter(x=>typeof x==="string"));}catch{}});return()=>{alive=false;};},[]);
- const all=React.useMemo(()=>Object.keys(plugins ?? {}).sort((a,b)=>a.localeCompare(b)),[]);
- const active=all.filter(n=>Settings?.plugins?.[n]?.enabled);
- const activeSet=new Set(active);
+ const inventory=React.useMemo(()=>Object.keys(plugins ?? {}).sort((a,b)=>a.localeCompare(b)).map(name=>({
+   name,
+   searchText:[name,nexusDisplayName(name),plugins[name]?.description].join(" ").toLowerCase()
+ })),[inventoryRevision]);
+ const all=React.useMemo(()=>inventory.map(entry=>entry.name),[inventory]);
+ const enabledKey=all.filter(name=>Settings?.plugins?.[name]?.enabled).join("\n");
+ const active=React.useMemo(()=>enabledKey ? enabledKey.split("\n") : [],[enabledKey]);
+ const activeSet=React.useMemo(()=>new Set(active),[active]);
  const visible=React.useMemo(()=>{
-   const pool=((scope==="all"||scope==="previews")?all:scope==="nexus"?all.filter(n=>n.startsWith("Nexus")):scope==="favorites"?all.filter(n=>favorites.includes(n)):scope==="disabled"?all.filter(n=>!activeSet.has(n)):active);
+   if(tab!=="plugins")return [];
    const words=filter.toLowerCase().split(/\s+/).filter(Boolean);
    const saved=new Set(favorites);
-   return pool.filter(n=>{
-     if(scope==="previews"&&!hasNexusPreview(n))return false;
-     if(!words.length)return true;
-     const text=[n,nexusDisplayName(n),plugins[n]?.description].join(" ").toLowerCase();
-     return words.every(word=>text.includes(word));
-   }).sort((a,b)=>Number(saved.has(b))-Number(saved.has(a)));
- },[scope,all,favorites,activeSet,filter]);
+   const pinned:string[]=[], remaining:string[]=[];
+   for(const {name,searchText} of inventory){
+     if(scope==="previews"&&!hasNexusPreview(name))continue;
+     if(scope==="nexus"&&!name.startsWith("Nexus"))continue;
+     if(scope==="favorites"&&!saved.has(name))continue;
+     if(scope==="disabled"&&activeSet.has(name))continue;
+     if(scope==="enabled"&&!activeSet.has(name))continue;
+     if(!words.every(word=>searchText.includes(word)))continue;
+     (saved.has(name)?pinned:remaining).push(name);
+   }
+   return pinned.concat(remaining);
+ },[tab,scope,inventory,favorites,activeSet,filter]);
  const starts=globalThis.performance?.getEntriesByName?.("endcord:renderer:start") ?? [];
  const ends=globalThis.performance?.getEntriesByName?.("endcord:renderer:end") ?? [];
  const startup=starts.length&&ends.length?Math.max(0,ends[0].startTime-starts[0].startTime):null;
@@ -107,12 +117,12 @@ function DashboardInner(){
  function star(n:string){const a=favorites.includes(n)?favorites.filter(x=>x!==n):[...favorites,n];setFavorites(a);try{prefStore.setItem("nexus-favorites",JSON.stringify(a));}catch{}}
  async function measureMemory(trimNow=false){if(memBusy)return;setMemBusy(true);try{const api=nativeApi().native;if(trimNow && api?.trimMemory){const freed=await api.trimMemory();setNotice(`Memory trim reported ${freed} MiB freed. A trim can briefly cause stutter.`);}if(api?.getMemoryStats)setMemory(await api.getMemoryStats());else setNotice("Native memory statistics unavailable in this build.");}catch{setNotice("Native memory statistics unavailable.");}finally{setMemBusy(false);}}
  function enablePack(names:string[]){try{const r=applyPluginSet(names,{exact:false});refreshInventory(n=>n+1);setNotice(`${r.turnedOn} enabled. ${r.restartNeeded?"Restart Discord to finish.":"Ready to use."}`);}catch{setNotice("Pack could not be applied. Use the Plugins tab to check individual plugins.");}}
- async function snapshot(){const snapshot={version:"8.8.10",workingSetMiB:memory?.usedMb??null,profile:mode,pluginCount:all.length,enabled:active.length,rendererHeapMiB:heap===undefined?null:Math.round(heap/1048576),frameMeanMs:latest};const text=JSON.stringify(snapshot,null,2);setDiagnosticText(text);setNotice(await safeClipboard(text)?"Diagnostics copied (no account or message data).":"Clipboard unavailable. Select the diagnostic text below to copy it manually.");}
+ async function snapshot(){const snapshot={version:"8.8.11",workingSetMiB:memory?.usedMb??null,profile:mode,pluginCount:all.length,enabled:active.length,rendererHeapMiB:heap===undefined?null:Math.round(heap/1048576),frameMeanMs:latest};const text=JSON.stringify(snapshot,null,2);setDiagnosticText(text);setNotice(await safeClipboard(text)?"Diagnostics copied (no account or message data).":"Clipboard unavailable. Select the diagnostic text below to copy it manually.");}
  async function openFolder(which: 'settings'|'themes'){try{const api=nativeApi();if(which==='settings'&&api.settings?.openFolder) await api.settings.openFolder(); else if(which==='themes'&&api.themes?.openFolder) await api.themes.openFolder(); else setNotice(`${which[0].toUpperCase()+which.slice(1)} folder unavailable.`);}catch{setNotice(`${which[0].toUpperCase()+which.slice(1)} folder unavailable.`);}}
  const pluginCounts={enabled:active.length,total:all.length,nexus:all.filter(n=>n.startsWith('Nexus')).length};
  return <div className="nexus-dashboard">
    <header className="nexus-hero">
-     <div className="nexus-brand-lockup"><div className="nexus-logo-wrap"><NexusLogo width={34} height={34}/></div><div><h1>NexusCord</h1><p>Custom control center / v8.8.10</p></div></div>
+     <div className="nexus-brand-lockup"><div className="nexus-logo-wrap"><NexusLogo width={34} height={34}/></div><div><h1>NexusCord</h1><p>Custom control center / v8.8.11</p></div></div>
      <div className="nexus-mascot"><NexusFox /><div><strong>Nexus Fox</strong><small>Performance and customization</small></div></div>
    </header>
    <nav className="nexus-tabs" aria-label="Control center sections">{[["overview","Overview"],["plugins","Plugins"],["updates","Updates"],["about","About"]].map(([key,label])=><button key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
@@ -131,7 +141,7 @@ function DashboardInner(){
        <div className="nexus-chip-row"><button disabled={latest===null} onClick={()=>{if(latest!==null){setBaseline(latest);try{prefStore.setItem("nexus-frame-baseline",String(latest));}catch{}}}}>Set baseline</button><button onClick={snapshot}>Copy diagnostics</button><button disabled={memBusy} onClick={()=>measureMemory()}>Measure app memory</button><button disabled={memBusy} onClick={()=>measureMemory(true)}>Trim memory once</button><button onClick={()=>{setBaseline(null);try{prefStore.removeItem("nexus-frame-baseline");}catch{}}}>Clear baseline</button></div>
        {baseline!==null&&latest!==null&&<p>Baseline {baseline.toFixed(1)} ms / current {latest.toFixed(1)} ms / change {((latest-baseline)/baseline*100).toFixed(1)}%. Compare under the same workload.</p>}
        <p>Renderer bundle startup: {startup===null?"Unavailable":`${startup.toFixed(1)} ms`}</p>
-       <div className="nexus-chip-row"><button onClick={()=>{Settings.disableBackgroundMemoryTrim=trimEnabled;setTrimEnabled(!trimEnabled);setNotice("Background memory trim changed. Restart Discord.");}} aria-pressed={trimEnabled}>{trimEnabled?"Disable background memory trim":"Enable background memory trim"}</button><button aria-pressed={compact} onClick={toggleCompact}>{compact?"Disable compact reading":"Enable compact reading"}</button></div>
+       <div className="nexus-chip-row"><button onClick={()=>{Settings.nexusBackgroundMemoryTrim=!trimEnabled;setTrimEnabled(!trimEnabled);setNotice("Background memory trim changed. Restart Discord.");}} aria-pressed={trimEnabled}>{trimEnabled?"Disable background memory trim":"Enable background memory trim"}</button><button aria-pressed={compact} onClick={toggleCompact}>{compact?"Disable compact reading":"Enable compact reading"}</button></div>
        <small>JS heap is not total RAM. Frame cadence is not GPU FPS. Bundle timing is not full Discord launch time.</small>
        {memory&&<p>Native trim count: {memory.trims} � cumulative reported freed: {memory.freedMb} MiB.</p>}
      </section>
