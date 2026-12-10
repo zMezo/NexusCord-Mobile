@@ -1,4 +1,5 @@
 // NexusCord mobile overlay. Preserve upstream source attribution and licenses.
+import {patchPlatforms} from './overlay/patchPlatforms.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -103,6 +104,7 @@ export function apply(root,releaseRepo){
   return s.replace(editionState,'').replace(editionPicker,'                    run {')
    .replace(/^[ \t]*viewModel\.refreshClassic\(\)\r?\n/m,'');
  });
+ edit('bundle/src/plugins/platformIndicators/index.tsx',patchPlatforms);
  edit('bundle/src/core/i18n/index.ts',patchI18n);
  const pluginCard = 'bundle/src/core/ui/settings/pages/Plugins/components/PluginCard.tsx';
  fs.copyFileSync(path.join(here,'overlay/NexusPluginPreview.tsx'),path.join(root,path.dirname(pluginCard),'NexusPluginPreview.tsx'));
