@@ -104,6 +104,25 @@ export function apply(root,releaseRepo){
   return s.replace(editionState,'').replace(editionPicker,'                    run {')
    .replace(/^[ \t]*viewModel\.refreshClassic\(\)\r?\n/m,'');
  });
+ const accountsPath='bundle/src/core/nexusAccounts.ts';
+ fs.copyFileSync(path.join(here,'overlay/nexusAccounts.ts'),path.join(root,accountsPath));
+ report.push(accountsPath);
+ edit('bundle/src/lib/api/settings.ts',s=>required(s,'export interface Settings {','export interface Settings {\n    nexusAccountSwitcher?: boolean;','account preference'));
+ edit('bundle/src/index.ts',s=>'import { startAccounts } from "@core/nexusAccounts";\n'+required(s,'    // Load everything in parallel','    lib.unload.push(startAccounts());\n\n    // Load everything in parallel','account startup'));
+ edit('bundle/src/core/ui/settings/pages/General/index.tsx',s=>
+  'import { accountsAvailable, setAccountSwitcher } from "@core/nexusAccounts";\n'+required(s,'                <TableRowGroup title={Strings.INFO}>',`                <TableRowGroup title={t("Accounts")}>
+                    <TableSwitchRow
+                        label={t("Account switcher")}
+                        subLabel={settings.nexusAccountSwitcher === false
+                            ? t("Use Discord’s default account menu. Saved accounts stay signed in.")
+                            : accountsAvailable()
+                                ? t("Use Manage Accounts in Discord to add or switch accounts.")
+                                : t("Account switching is unavailable right now. Check safe mode or reopen Discord.")}
+                        value={settings.nexusAccountSwitcher !== false}
+                        onValueChange={setAccountSwitcher}
+                    />
+                </TableRowGroup>
+                <TableRowGroup title={Strings.INFO}>`,'account settings'));
  edit('bundle/src/plugins/platformIndicators/index.tsx',patchPlatforms);
  edit('bundle/src/core/i18n/index.ts',patchI18n);
  const pluginCard = 'bundle/src/core/ui/settings/pages/Plugins/components/PluginCard.tsx';
