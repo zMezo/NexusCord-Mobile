@@ -61,7 +61,7 @@ function build(update=false) {
     const local = join(root,'plugins'), target = join(src,'src','userplugins');
     mkdirSync(target,{recursive:true});
     const own = names(local), built = names(join(src,'src','plugins'));
-    if (own.size !== 27) throw new Error('Custom plugin pack incomplete.');
+    if (own.size !== 28) throw new Error('Custom plugin pack incomplete.');
     for (const [key,name] of own) if (built.has(key)) throw new Error(`Upstream plugin name collision: ${name}`);
     for (const entry of readdirSync(local,{withFileTypes:true})) {
         if (!entry.isDirectory()) continue;
