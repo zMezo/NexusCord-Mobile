@@ -1,5 +1,8 @@
 name: NexusCord Android signed publisher
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/android.yml']
   workflow_dispatch:
     inputs:
       release_repository:
@@ -18,11 +21,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' && github.repository == 'zMezo/NexusCord-Mobile'
+    if: github.ref == 'refs/heads/main' && github.repository == 'zMezo/NexusCord-Mobile' && (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Publish Android role icon layout fix')
     runs-on: ubuntu-latest
     env:
-      RELEASE_REPO: ${{ inputs.release_repository }}
-      BUNDLE_ONLY: ${{ inputs.bundle_only }}
+      RELEASE_REPO: ${{ inputs.release_repository || 'zMezo/NexusCord-Mobile' }}
+      BUNDLE_ONLY: ${{ github.event_name == 'push' || inputs.bundle_only }}
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -63,27 +66,28 @@ jobs:
         working-directory: mobile/bundle
         run: |
           bun install --frozen-lockfile
+          bun add --exact upng-js@2.1.0
           bun run build --build-minify
           cp dist/nexuscord.min.js ../../release/
       - uses: actions/setup-java@v4
-        if: inputs.bundle_only == false
+        if: github.event_name == 'workflow_dispatch' && inputs.bundle_only == false
         with:
           distribution: temurin
           java-version: '25'
       - name: Build Android loader
-        if: inputs.bundle_only == false
+        if: github.event_name == 'workflow_dispatch' && inputs.bundle_only == false
         working-directory: mobile/android/loader
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:assembleDebug "-Pendcord.bundleUrl=https://raw.githubusercontent.com/${RELEASE_REPO}/main/release/nexuscord.min.js" -Pendcord.requireSigned=true
           cp app/build/outputs/apk/debug/app-debug.apk ../../../release/NexusCord-Loader.apk
       - uses: actions/setup-java@v4
-        if: inputs.bundle_only == false
+        if: github.event_name == 'workflow_dispatch' && inputs.bundle_only == false
         with:
           distribution: temurin
           java-version: '17'
       - name: Build Android installer
-        if: inputs.bundle_only == false
+        if: github.event_name == 'workflow_dispatch' && inputs.bundle_only == false
         working-directory: mobile/android/installer
         run: |
           chmod +x gradlew
