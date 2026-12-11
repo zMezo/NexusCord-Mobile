@@ -6,18 +6,19 @@ export function patchPlatforms(source) {
         if (!s.includes(from)) throw Error("PlatformIndicators upstream changed near " + from.slice(0, 55));
         s = s.replace(from, () => to);
     }
-    replace("Someone with a role icon of their\n * own keeps it.", "Server role icons share this slot with platform icons.");
-    replace("        messages: {", `        preferPlatform: { type: "boolean", label: tx("Prefer platform icons"), description: tx("In server chat, use the role icon slot for available platform icons."), default: true },
-        messages: {`);
+    replace("Someone with a role icon of their\n * own keeps it.", "Server role icons are preserved and composited before platform icons.");
+    replace('import { type IconsImage, iconsImage, type Platform } from "./icons";', 'import { type IconsImage, iconsImage, type Platform } from "./icons";\nimport { roleThenPlatforms } from "./roleIconComposite";');
     replace("const author = args?.message?.author;", `const raw = args?.message;
                 const authorId = raw?.author?.id ?? raw?.authorId ?? message?.author?.id ?? message?.authorId;
                 const author = raw?.author ?? message?.author ?? (authorId && getStore("UserStore")?.getUser?.(authorId));`);
     replace("!author?.id || author.bot", "!authorId || author?.bot || raw?.webhookId || raw?.webhook_id");
     replace(`// Discord's role icon, where the person has one, stays
                 if (message.roleIcon) return;
-                const icons = imageFor(cachedKey(author.id));`, `// Keep the original role icon if no platform is available.
-                if (message.roleIcon && store.preferPlatform === false) return;
-                const icons = imageFor(cachedKey(authorId));`);
+                const icons = imageFor(cachedKey(author.id));`, `const originalRole = message.roleIcon;
+                const platforms = imageFor(cachedKey(authorId));
+                if (!platforms) return;
+                const icons = originalRole ? roleThenPlatforms(originalRole, platforms) : platforms;`);
+    replace("                    source: icons.uri,", "                    ...originalRole,\\n                    source: icons.uri,");
     replace('for (const row of findByTypeNameAll("UserRow")) {', `const rows = new Set(["UserRow", "GuildMemberRow", "MemberListItem", "MemberRow", "GuildMemberListItem"]
             .flatMap(name => findByTypeNameAll(name) ?? []));
         for (const row of rows) {`);
