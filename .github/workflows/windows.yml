@@ -1,5 +1,8 @@
 name: NexusCord Windows signed publisher
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -8,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' && github.repository == 'zMezo/NexusCord-Mobile'
+    if: github.ref == 'refs/heads/main' && github.repository == 'zMezo/NexusCord-Mobile' && (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Publish NexusCord 8.8.14 PC and Web')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
