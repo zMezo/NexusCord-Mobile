@@ -8,7 +8,7 @@ const ts = require(process.env.TYPESCRIPT_PATH || '../upstream/Endcord/node_modu
 const dir = path.join(__dirname,'../plugins');
 const outputs = [];
 const elements = [];
-const mockDoc = { hidden:false, createElement(tag) { return {tag,dataset:{},style:{},setAttribute(){},remove(){this.removed=true;}}; }, head:{append(el){elements.push(el);}},body:{append(el){elements.push(el);}} };
+const mockDoc = { hidden:false, addEventListener(){},removeEventListener(){}, createElement(tag) { return {tag,dataset:{},style:{},setAttribute(){},remove(){this.removed=true;}}; }, head:{appendChild(el){elements.push(el);},append(el){elements.push(el);}},body:{append(el){elements.push(el);}} };
 const me='123456789012345678', other='234567890123456789', messageId='345678901234567890', dmId='456789012345678901', groupId='567890123456789012';
 let ignored=[other];
 const listeners=new Set();
@@ -32,9 +32,9 @@ for(const folder of fs.readdirSync(dir)){
  const result=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true,isolatedModules:true},reportDiagnostics:true});
  assert.equal(result.diagnostics.filter(x=>x.category===ts.DiagnosticCategory.Error).length,0,folder);
  const module={exports:{}};
- vm.runInNewContext(result.outputText,{module,exports:module.exports,require:n=>{if(n==='@utils/types')return {__esModule:true,default:p=>p,OptionType:{STRING:0,COMPONENT:1}};if(n==='@webpack/common')return {React,Menu,PresenceStore:{...storeHooks,getStatus:()=>"offline"},UserStore,RelationshipStore,ChannelStore,MessageStore,SelectedChannelStore,FluxDispatcher};if(n==='@api/Badges')return {BadgePosition:{END:1},addProfileBadge(){},removeProfileBadge(){}};if(n==='@api/Settings')return {definePluginSettings:s=>({store:Object.fromEntries(Object.entries(s).map(([k,v])=>[k,v.default]))})};if(n==='@api/Commands')return mock;throw Error(n);},document:mockDoc,MutationObserver:class{observe(){} disconnect(){}},window:{setInterval,clearInterval,setTimeout,clearTimeout,confirm:()=>{throw Error('Unexpected confirmation popup');}},requestAnimationFrame:cb=>setTimeout(()=>cb(performance.now()),16),cancelAnimationFrame:clearTimeout,performance,TextEncoder,URL,Date,location:{pathname:'/channels/123/456'}},{filename:folder});
+ vm.runInNewContext(result.outputText,{module,exports:module.exports,require:n=>{if(n==='@utils/types')return {__esModule:true,default:p=>p,OptionType:{STRING:0,COMPONENT:1}};if(n==='@webpack')return {findStore:()=>null};if(n==='@webpack/common')return {React,Menu,PresenceStore:{...storeHooks,getStatus:()=>"offline"},UserStore,RelationshipStore,ChannelStore,MessageStore,SelectedChannelStore,FluxDispatcher};if(n==='@api/Badges')return {BadgePosition:{END:1},addProfileBadge(){},removeProfileBadge(){}};if(n==='@api/Settings')return {definePluginSettings:s=>({store:Object.fromEntries(Object.entries(s).map(([k,v])=>[k,v.default]))})};if(n==='@api/Commands')return mock;throw Error(n);},document:mockDoc,localStorage:{data:new Map(),getItem(k){return this.data.get(k)??null;},setItem(k,v){this.data.set(k,v);}},MutationObserver:class{observe(){} disconnect(){}},window:{setInterval,clearInterval,setTimeout,clearTimeout,confirm:()=>{throw Error('Unexpected confirmation popup');}},requestAnimationFrame:cb=>setTimeout(()=>cb(performance.now()),16),cancelAnimationFrame:clearTimeout,performance,TextEncoder,URL,Date,location:{pathname:'/channels/123/456'}},{filename:folder});
  const plugin=module.exports.default;
- assert.equal(plugin.enabledByDefault,plugin.name==='NexusOwnerPlatforms');
+ assert.equal(plugin.enabledByDefault,['NexusOwnerPlatforms','NexusBetterIgnore'].includes(plugin.name));
  assert(!ids.has(plugin.name));ids.add(plugin.name);
  plugins[plugin.name]={plugin,exports:module.exports};
 }
@@ -99,6 +99,12 @@ const last=()=>outputs.at(-1);
  mockDoc.querySelectorAll=()=>[dm,group];
  ChannelStore.getChannel=id=>({type:id===dmId?1:3,recipients:[other]});
  better.start();assert(dm.hidden);assert(!group.hidden);
+ const getChannel=ChannelStore.getChannel, getDM=ChannelStore.getDMFromUserId;
+ better.stop();
+ ChannelStore.getChannel=()=>undefined;
+ ChannelStore.getDMFromUserId=()=>undefined;
+ better.start();assert(dm.hidden);assert(!group.hidden);
+ ChannelStore.getChannel=getChannel;ChannelStore.getDMFromUserId=getDM;
  ignored=[];for(const fn of listeners)fn();
  await new Promise(resolve=>setTimeout(resolve,30));
  assert(!dm.hidden);
