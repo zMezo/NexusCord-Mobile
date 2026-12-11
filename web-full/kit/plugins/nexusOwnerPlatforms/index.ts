@@ -101,17 +101,10 @@ export default definePlugin({
     name: "NexusOwnerPlatforms",
     description: "Show DM platforms and confirmed Invisible device icons for the configured account.",
     authors: [{ name: "NexusCord contributors", id: 0n }],
-    enabledByDefault: true,
+    enabledByDefault: false,
     tags: ["Friends"],
     requiresRestart: true,
-    start() {
-        settings = findStore("UserSettingsProtoStore");
-        settings?.addChangeListener?.(schedule);
-        observer = new MutationObserver(schedule);
-        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["href", "data-list-item-id", "src"] });
-        for (const store of stores) store.addChangeListener(schedule);
-        refresh();
-    },
+    start() { /* Superseded by the normal Platform Indicator plugin. */ },
     stop() {
         settings?.removeChangeListener?.(schedule);
         observer?.disconnect();
