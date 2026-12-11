@@ -18,7 +18,8 @@ export function patchPlatforms(source) {
                 const platforms = imageFor(cachedKey(authorId));
                 if (!platforms) return;
                 const icons = originalRole ? roleThenPlatforms(originalRole, platforms) : platforms;`);
-    replace("                    source: icons.uri,", "                    ...originalRole,\\n                    source: icons.uri,");
+    replace("                    source: icons.uri,", "                    ...originalRole,\n                    source: icons.uri,");
+    replace("Math.min(MAX_ROW_SIZE, Math.round(ICON_SIZE * icons.width / icons.height))", "Math.min(originalRole ? 42 : MAX_ROW_SIZE, Math.round(ICON_SIZE * icons.width / icons.height))");
     replace('for (const row of findByTypeNameAll("UserRow")) {', `const rows = new Set(["UserRow", "GuildMemberRow", "MemberListItem", "MemberRow", "GuildMemberListItem"]
             .flatMap(name => findByTypeNameAll(name) ?? []));
         for (const row of rows) {`);
