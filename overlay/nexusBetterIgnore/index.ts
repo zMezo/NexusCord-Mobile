@@ -17,17 +17,30 @@ export default definePlugin({
         const channels = getStore("ChannelStore");
         if (!relationships || !channels || (typeof relationships.isIgnored !== "function" && typeof relationships.getIgnoredIDs !== "function"))
             throw new Error("Discord's ignored-user store was not found");
+        const users = getStore("UserStore");
+        const remembered = new Map<string, string>();
+        let account: string | undefined;
         const filter = (list: any[]) => {
-            const ignoredIds = typeof relationships.isIgnored !== "function"
-                ? new Set<string>(relationships.getIgnoredIDs() ?? []) : undefined;
-            if (ignoredIds?.size === 0) return list;
+            const current = users?.getCurrentUser?.()?.id;
+            if (!current || current !== account) remembered.clear();
+            account = current;
+            const ignoredIds = new Set<string>(relationships.getIgnoredIDs?.() ?? []);
+            for (const uid of ignoredIds) {
+                const dm = channels.getDMFromUserId?.(uid);
+                if (typeof dm === "string") remembered.set(dm, uid);
+            }
             const next = list.filter(entry => {
                 const id = typeof entry === "string" ? entry : entry?.channelId ?? entry?.id ?? entry?.channel?.id;
-                const channel = channels.getChannel?.(id);
-                if (channel?.type !== 1) return true;
-                const recipient = channel.getRecipientId?.() ?? channel.recipients?.[0];
-                const userId = typeof recipient === "string" ? recipient : recipient?.id;
-                return !userId || !(ignoredIds ? ignoredIds.has(userId) : relationships.isIgnored(userId));
+                if (!id) return true;
+                const channel = channels.getChannel?.(id) ?? entry?.channel;
+                if (channel && channel.type !== 1) return true;
+                const recipient = channel?.getRecipientId?.() ?? channel?.recipients?.[0] ?? channel?.rawRecipients?.[0];
+                const userId = (typeof recipient === "string" ? recipient : recipient?.id) ?? remembered.get(id);
+                if (!userId) return true;
+                const hidden = ignoredIds.has(userId) || relationships.isIgnored?.(userId);
+                if (hidden) remembered.set(id, userId);
+                else remembered.delete(id);
+                return !hidden;
             });
             return next.length === list.length ? list : next;
         };

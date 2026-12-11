@@ -52,7 +52,7 @@ jobs:
         run: node sign-pc.mjs
       - uses: actions/upload-artifact@v4
         with:
-          name: nexuscord-windows-v8.8.12
+          name: nexuscord-windows-v8.8.13
           path: |
             release/NexusCord-PC.exe
             release/pc-update.json
@@ -65,6 +65,6 @@ jobs:
           git config user.name 'NexusCord Publisher'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
           git add -- release/NexusCord-PC.exe release/pc-update.json
-          git diff --cached --quiet || git commit -m 'Publish Windows v8.8.12'
+          git diff --cached --quiet || git commit -m 'Publish Windows v8.8.13'
           git push origin main
-          gh release create pc-v8.8.12 windows-source.tar.gz release/NexusCord-PC.exe release/pc-update.json --title 'NexusCord PC v8.8.12' --notes 'Signed Windows build and corresponding source.' || gh release upload pc-v8.8.12 windows-source.tar.gz release/NexusCord-PC.exe release/pc-update.json --clobber
+          gh release create pc-v8.8.13 windows-source.tar.gz release/NexusCord-PC.exe release/pc-update.json --title 'NexusCord PC v8.8.13' --notes 'Signed Windows build and corresponding source.' || gh release upload pc-v8.8.13 windows-source.tar.gz release/NexusCord-PC.exe release/pc-update.json --clobber

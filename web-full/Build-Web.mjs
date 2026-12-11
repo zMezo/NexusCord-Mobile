@@ -41,7 +41,7 @@ try {
  fs.writeFileSync(mf,JSON.stringify(manifest,null,2)+'\n');
  const bundle=fs.readFileSync(path.join(out,'dist/Endcord.js'),'utf8');
  const custom=fs.readdirSync(path.join(kit,'plugins')).map(d=>{const code=fs.readFileSync(path.join(kit,'plugins',d,'index.ts'),'utf8');return code.match(/definePlugin\(\{\s*name\s*:\s*['"]([^'"]+)['"]/)?.[1];});
- if(custom.length!==27||custom.some(n=>!n||!bundle.includes(n)))throw Error('Browser bundle missing custom plugins: '+custom.filter(n=>!n||!bundle.includes(n)).join(', '));
+ if(custom.length!==28||custom.some(n=>!n||!bundle.includes(n)))throw Error('Browser bundle missing custom plugins: '+custom.filter(n=>!n||!bundle.includes(n)).join(', '));
  for(const label of ['NexusCord Settings','Performance Center'])if(!bundle.includes(label))throw Error('Missing settings UI: '+label);
  for(const script of manifest.content_scripts??[])for(const file of [...(script.js??[]),...(script.css??[])])if(!fs.existsSync(path.join(out,file)))throw Error('Missing manifest file: '+file);
  fs.writeFileSync(path.join(out,'NEXUS-PLUGINS.json'),JSON.stringify({version,custom},null,2));

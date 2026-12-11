@@ -5,7 +5,7 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { readRelease, newer, verifyExe, MAX_EXE } from "./NexusUpdateVerify";
 import { updateTrust } from "./NexusUpdateTrust";
-const CURRENT="8.8.12";
+const CURRENT="8.8.13";
 const base=`https://raw.githubusercontent.com/${updateTrust.repo}/main/release/`;
 let pending:Promise<string>|undefined;
 let staged:string|undefined;
