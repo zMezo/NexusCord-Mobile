@@ -34,7 +34,7 @@ for(const folder of fs.readdirSync(dir)){
  const module={exports:{}};
  vm.runInNewContext(result.outputText,{module,exports:module.exports,require:n=>{if(n==='@utils/types')return {__esModule:true,default:p=>p,OptionType:{STRING:0,COMPONENT:1}};if(n==='@webpack')return {findStore:()=>null};if(n==='@webpack/common')return {React,Menu,PresenceStore:{...storeHooks,getStatus:()=>"offline"},UserStore,RelationshipStore,ChannelStore,MessageStore,SelectedChannelStore,FluxDispatcher};if(n==='@api/Badges')return {BadgePosition:{END:1},addProfileBadge(){},removeProfileBadge(){}};if(n==='@api/Settings')return {definePluginSettings:s=>({store:Object.fromEntries(Object.entries(s).map(([k,v])=>[k,v.default]))})};if(n==='@api/Commands')return mock;throw Error(n);},document:mockDoc,localStorage:{data:new Map(),getItem(k){return this.data.get(k)??null;},setItem(k,v){this.data.set(k,v);}},MutationObserver:class{observe(){} disconnect(){}},window:{setInterval,clearInterval,setTimeout,clearTimeout,confirm:()=>{throw Error('Unexpected confirmation popup');}},requestAnimationFrame:cb=>setTimeout(()=>cb(performance.now()),16),cancelAnimationFrame:clearTimeout,performance,TextEncoder,URL,Date,location:{pathname:'/channels/123/456'}},{filename:folder});
  const plugin=module.exports.default;
- assert.equal(plugin.enabledByDefault,['NexusOwnerPlatforms','NexusBetterIgnore'].includes(plugin.name));
+ assert.equal(plugin.enabledByDefault,plugin.name==='NexusBetterIgnore');
  assert(!ids.has(plugin.name));ids.add(plugin.name);
  plugins[plugin.name]={plugin,exports:module.exports};
 }
