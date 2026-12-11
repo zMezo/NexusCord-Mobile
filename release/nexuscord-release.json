@@ -1,7 +1,7 @@
 {
     "format": 1,
-    "sequence": 1796981288,
-    "commit": "fb9fb8ede312b2d3c491b3a7f35c04840c7178f3",
+    "sequence": 1796981380,
+    "commit": "75ab58c8d83f22dd159b386d61c059c14a274ebd",
     "files": {
         "NexusCord-Loader.apk": {
             "size": 7045114,
@@ -13,7 +13,7 @@
         },
         "nexuscord.min.js": {
             "size": 1834868,
-            "sha256": "98a236f125e440de60a71d8b3015714a00145b3218fce12159ac4899cc75467c"
+            "sha256": "ff240aeb090c4306dbcc2dd92ac417c5124ec5a2ee03965164dfbcef96de624c"
         }
     }
 }
