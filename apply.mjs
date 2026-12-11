@@ -124,6 +124,7 @@ export function apply(root,releaseRepo){
                 </TableRowGroup>
                 <TableRowGroup title={Strings.INFO}>`,'account settings'));
  edit('bundle/src/plugins/platformIndicators/index.tsx',patchPlatforms);
+ fs.copyFileSync(path.join(here,'overlay/roleIconComposite.ts'),path.join(plugins,'platformIndicators','roleIconComposite.ts'));
  edit('bundle/src/core/i18n/index.ts',patchI18n);
  const pluginCard = 'bundle/src/core/ui/settings/pages/Plugins/components/PluginCard.tsx';
  fs.copyFileSync(path.join(here,'overlay/NexusPluginPreview.tsx'),path.join(root,path.dirname(pluginCard),'NexusPluginPreview.tsx'));
