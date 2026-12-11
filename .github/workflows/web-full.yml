@@ -1,5 +1,9 @@
 name: NexusCord Web Full signed publisher
 on:
+  workflow_run:
+    workflows: ['NexusCord Windows signed publisher']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       publish:
@@ -13,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' && github.repository == 'zMezo/NexusCord-Mobile'
+    if: github.ref == 'refs/heads/main' && github.repository == 'zMezo/NexusCord-Mobile' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_commit.message == 'Publish NexusCord 8.8.14 PC and Web'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -61,7 +65,7 @@ jobs:
             web-full-release/upstream-revision.txt
           if-no-files-found: error
       - name: Sign update and build pinned updater
-        if: inputs.publish
+        if: inputs.publish || github.event_name == 'workflow_run'
         env:
           NEXUS_UPDATE_KEY: ${{ secrets.NEXUS_UPDATE_KEY }}
         run: |
@@ -70,13 +74,13 @@ jobs:
           cd web-full
           GO111MODULE=off GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -X main.trustedKey=$key" -o ../web-full-release/NexusCord-Web-Full-Updater.exe updater.go
       - uses: actions/upload-artifact@v4
-        if: inputs.publish
+        if: inputs.publish || github.event_name == 'workflow_run'
         with:
           name: NexusCord-Web-Full-Updater-${{ env.WEB_VERSION }}
           path: web-full-release/NexusCord-Web-Full-Updater.exe
           if-no-files-found: error
       - name: Publish signed package
-        if: inputs.publish
+        if: inputs.publish || github.event_name == 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
