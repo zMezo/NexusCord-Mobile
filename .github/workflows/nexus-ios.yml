@@ -1,0 +1,26 @@
+name: NexusCord iOS
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/nexus-ios.yml'
+      - 'web-lite/extension/navigation.css'
+      - 'web-lite/extension/icons/128.png'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - run: bash ios/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexusCord-iOS-unsigned
+          path: ios/NexusCord-unsigned.ipa
+          if-no-files-found: error
